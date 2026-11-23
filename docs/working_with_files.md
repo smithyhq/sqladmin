@@ -60,6 +60,11 @@ admin.add_view(UserAdmin)
 Preview and download routes require the same permissions as the details view
 (`can_view_details`, `is_accessible`, and optional `check_can_view_details`).
 
+If you are using a `FileField` for a nullable string column, you need to explicitly handle
+`<field_name>_checkbox` in `on_model_change` by setting the column to `None` when checked.
+Otherwise, checking `upload.filename` alone means there is no way to differentiate between
+an untouched input and a cleared input.
+
 ## CDN or remote URLs
 
 Store a URL string in the database and use **`CDNURLField`** for the form plus the same

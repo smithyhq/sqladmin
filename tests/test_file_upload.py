@@ -48,7 +48,7 @@ class Photo(Base):
     __tablename__ = "photos"
 
     id = Column(Integer, primary_key=True)
-    path = Column(String, nullable=False)
+    path = Column(String, nullable=True)
 
 
 class UserAdmin(ModelView, model=User):
@@ -164,11 +164,13 @@ def test_get_form_update(client: TestClient) -> None:
     assert response.text.count("checkbox") == 0
 
 
+@pytest.mark.parametrize("path", ["photos/old.png", None])
 def test_update_keeps_a_string_column_when_the_file_input_is_empty(
     client: TestClient,
+    path: str | None,
 ) -> None:
     with session_maker() as s:
-        s.add(Photo(id=1, path="photos/old.png"))
+        s.add(Photo(id=1, path=path))
         s.commit()
 
     # httpx drops a file part with an empty filename, which is what a browser
@@ -188,4 +190,4 @@ def test_update_keeps_a_string_column_when_the_file_input_is_empty(
 
     assert response.status_code == 302
     with session_maker() as s:
-        assert s.get(Photo, 1).path == "photos/old.png"
+        assert s.get(Photo, 1).path == path

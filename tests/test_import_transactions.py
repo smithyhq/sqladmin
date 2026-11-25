@@ -1,6 +1,7 @@
 import asyncio
 import json
 
+import anyio
 import pytest
 from sqlalchemy import Column, Integer, String, create_engine, select
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -10,6 +11,7 @@ from starlette.requests import Request
 from starlette.testclient import TestClient
 
 from sqladmin import Admin, ModelView
+from sqladmin._import import persist_import_models_with_count_check
 
 Base = declarative_base()
 
@@ -79,6 +81,71 @@ def test_import_failure_preserves_transaction_contract(
         assert names == (
             ["Existing", "First", "Last"] if continue_on_error else ["Existing"]
         )
+    finally:
+        if is_async:
+            asyncio.run(engine.dispose())
+        sync_engine.dispose()
+
+
+class DisconnectingRequest:
+    def __init__(self, disconnect_before_row: int) -> None:
+        self.disconnect_before_row = disconnect_before_row
+        self.checks = 0
+
+    async def is_disconnected(self) -> bool:
+        self.checks += 1
+        return self.checks >= self.disconnect_before_row
+
+
+@pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("continue_on_error", [False, True], ids=["strict", "continue"])
+def test_import_cancel_rolls_back_persisted_rows(
+    tmp_path, is_async: bool, continue_on_error: bool
+) -> None:
+    database = tmp_path / "import-cancel.db"
+    sync_engine = create_engine(f"sqlite:///{database}")
+    Base.metadata.create_all(sync_engine)
+    sessions = sessionmaker(bind=sync_engine)
+    with sessions() as session:
+        session.add(TransactionUser(name="Existing", email="existing@example.com"))
+        session.commit()
+
+    engine = (
+        create_async_engine(f"sqlite+aiosqlite:///{database}")
+        if is_async
+        else sync_engine
+    )
+
+    class TransactionUserAdmin(ModelView, model=TransactionUser):
+        can_import = True
+        column_import_list = [TransactionUser.name, TransactionUser.email]
+
+    admin = Admin(Starlette(), engine)
+    admin.add_view(TransactionUserAdmin)
+    model_view = admin.views[0]
+    import_models = [
+        {
+            "line": line,
+            "data": {"name": f"r{index}"},
+            "model": {"name": f"r{index}", "email": f"r{index}@example.com"},
+        }
+        for index, line in enumerate(range(2, 6))
+    ]
+
+    try:
+        result = anyio.run(
+            persist_import_models_with_count_check,
+            model_view,
+            DisconnectingRequest(disconnect_before_row=3),
+            import_models,
+            continue_on_error,
+        )
+        assert result == (False, 0, "Import canceled. No rows were imported.", [])
+        with sessions() as session:
+            names = session.scalars(
+                select(TransactionUser.name).order_by(TransactionUser.id)
+            ).all()
+        assert names == ["Existing"]
     finally:
         if is_async:
             asyncio.run(engine.dispose())

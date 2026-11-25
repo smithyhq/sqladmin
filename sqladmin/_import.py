@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 from collections.abc import AsyncGenerator, Callable
 from contextlib import nullcontext
 from typing import Any, NamedTuple
@@ -10,6 +11,7 @@ import anyio
 from sqlalchemy import func as sa_func
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import select
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 from starlette import status
@@ -233,6 +235,37 @@ async def foreign_key_error_message(
     return f"Referenced value does not exist for {target_fullname}."
 
 
+def sqlite_needs_explicit_begin(connection: Connection) -> bool:
+    """Return whether SAVEPOINTs on this connection would run without a BEGIN.
+
+    In its default (legacy) transaction mode, sqlite3 only emits BEGIN before
+    DML, never before SAVEPOINT. A SAVEPOINT outside a transaction opens one of
+    its own, so RELEASE commits the row and a later rollback() cannot undo it.
+    """
+    if connection.dialect.name != "sqlite":
+        return False
+    driver_connection = connection.connection.driver_connection
+    legacy = getattr(sqlite3, "LEGACY_TRANSACTION_CONTROL", -1)
+    if getattr(driver_connection, "autocommit", legacy) != legacy:
+        # Python 3.12+ autocommit=True/False: the driver owns transactions.
+        return False
+    return getattr(driver_connection, "in_transaction", True) is False
+
+
+async def begin_import_transaction_async(
+    session: AsyncSession, model_view: ModelView
+) -> None:
+    connection = await session.connection(bind_arguments={"mapper": model_view.model})
+    if await connection.run_sync(sqlite_needs_explicit_begin):
+        await connection.exec_driver_sql("BEGIN")
+
+
+def begin_import_transaction_sync(session: Session, model_view: ModelView) -> None:
+    connection = session.connection(bind_arguments={"mapper": model_view.model})
+    if sqlite_needs_explicit_begin(connection):
+        connection.exec_driver_sql("BEGIN")
+
+
 async def persist_import_row_async(
     query: Query,
     session: AsyncSession,
@@ -242,6 +275,11 @@ async def persist_import_row_async(
     use_savepoint: bool = True,
 ) -> Any:
     row = row_entry["model"]
+    # Strict mode skips per-row savepoints: any failure rolls back the whole
+    # import, so each row is flushed straight into the outer transaction. On
+    # pysqlite/aiosqlite a savepoint without an explicit BEGIN would also commit
+    # on RELEASE, so continue-on-error mode opens the outer transaction with
+    # begin_import_transaction_*() first. Keep the two in step.
     async with session.begin_nested() if use_savepoint else nullcontext():
         obj = query._get_model_object(row)
         await model_view.on_import_row(row, obj, request)
@@ -260,6 +298,7 @@ def persist_import_row_sync(
     use_savepoint: bool = True,
 ) -> Any:
     row = row_entry["model"]
+    # See persist_import_row_async() for why strict mode skips the savepoint.
     with session.begin_nested() if use_savepoint else nullcontext():
         obj = query._get_model_object(row)
         anyio.from_thread.run(model_view.on_import_row, row, obj, request)
@@ -304,6 +343,8 @@ async def persist_import_models_with_count_check_async(
     try:
         async with model_view.session_maker(expire_on_commit=False) as session:
             persisted_count = 0
+            if continue_on_error:
+                await begin_import_transaction_async(session, model_view)
 
             for row_entry in import_models:
                 line_number = int(row_entry["line"])
@@ -371,6 +412,8 @@ def persist_import_models_with_count_check_sync(
     try:
         with model_view.session_maker(expire_on_commit=False) as session:
             persisted_count = 0
+            if continue_on_error:
+                begin_import_transaction_sync(session, model_view)
 
             for row_entry in import_models:
                 line_number = int(row_entry["line"])

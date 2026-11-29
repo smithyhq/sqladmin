@@ -1,6 +1,7 @@
 import enum
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
 from typing import Annotated, Any
 from unittest.mock import MagicMock, PropertyMock
 
@@ -16,6 +17,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     Time,
 )
@@ -152,6 +154,7 @@ class Document(Base):
     tags_pg = Column(postgresql.ARRAY(String))
     scores = Column(ARRAY(Integer))
     ratios = Column(ARRAY(Float))
+    prices = Column(ARRAY(Numeric))
     flags = Column(ARRAY(Boolean))
     days = Column(ARRAY(Date))
     grid = Column(ARRAY(Integer, dimensions=2))
@@ -205,6 +208,11 @@ def test_coerce_column_value_array_invalid(column: Any, raw: str) -> None:
 def test_coerce_column_value_array_item_types() -> None:
     assert coerce_column_value(Document.scores, "[1, 2]") == [1, 2]
     assert coerce_column_value(Document.ratios, "[1, 2.5]") == [1, 2.5]
+    assert coerce_column_value(Document.prices, '[0.1, "0.2", 3]') == [
+        Decimal("0.1"),
+        Decimal("0.2"),
+        3,
+    ]
     assert coerce_column_value(Document.flags, "[true, false]") == [True, False]
     assert coerce_column_value(Document.days, '["2024-01-15"]') == [date(2024, 1, 15)]
     assert coerce_column_value(Document.grid, "[[1, 2], [3]]") == [[1, 2], [3]]
@@ -218,6 +226,9 @@ def test_coerce_column_value_array_item_types() -> None:
         (Document.scores, "[1.5]", "Invalid int array item 1.5"),
         (Document.ratios, '["1.5"]', "Invalid float array item '1.5'"),
         (Document.flags, "[1]", "Invalid bool array item 1"),
+        (Document.prices, '["x"]', "Invalid Decimal array item 'x'"),
+        (Document.prices, '["NaN"]', "Invalid Decimal array item 'NaN'"),
+        (Document.prices, "[true]", "Invalid Decimal array item True"),
         (Document.days, '["not-a-date"]', "Invalid isoformat"),
         (Document.grid, "[1, 2]", "Expected a 2-dimensional JSON array"),
         (Document.grid, '[["x"]]', "Invalid int array item 'x'"),

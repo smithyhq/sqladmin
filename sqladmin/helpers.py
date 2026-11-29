@@ -10,7 +10,7 @@ import unicodedata
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import (
     Any,
@@ -372,16 +372,25 @@ def _coerce_scalar(type_: type, value: str) -> Any:
 def _coerce_json(column: Column, value: str, type_: type) -> Any:
     # JSON columns report `dict` but may hold any JSON value, while ARRAY
     # columns report `list` and must receive a JSON array of their item type.
+    item_type = None
+    dimensions = 1
+    parse_float: Callable[[str], Any] = float
+    if issubclass(type_, list) and isinstance(column.type, sa_types.ARRAY):
+        item_type = _get_python_type(column.type.item_type)
+        dimensions = column.type.dimensions or 1
+        if issubclass(item_type, Decimal):
+            # Parse JSON numbers as Decimal so ARRAY(Numeric) keeps precision.
+            parse_float = Decimal
     try:
-        parsed = json.loads(value, parse_constant=_reject_json_constant)
+        parsed = json.loads(
+            value, parse_float=parse_float, parse_constant=_reject_json_constant
+        )
     except json.JSONDecodeError as exc:
         raise ValueError(f"Invalid JSON: {exc.msg}.") from exc
     if issubclass(type_, list):
         if not isinstance(parsed, list):
             raise ValueError("Expected a JSON array.")
-        if isinstance(column.type, sa_types.ARRAY):
-            item_type = _get_python_type(column.type.item_type)
-            dimensions = column.type.dimensions or 1
+        if item_type is not None:
             return _coerce_array_items(parsed, item_type, dimensions)
     return parsed
 
@@ -404,7 +413,11 @@ def _coerce_array_item(item: Any, item_type: type) -> Any:
         valid = isinstance(item, bool)
     elif issubclass(item_type, int):
         valid = isinstance(item, int) and not isinstance(item, bool)
-    elif issubclass(item_type, (float, Decimal)):
+    elif issubclass(item_type, Decimal):
+        if isinstance(item, str):
+            return _coerce_decimal_item(item)
+        valid = isinstance(item, (int, Decimal)) and not isinstance(item, bool)
+    elif issubclass(item_type, float):
         valid = isinstance(item, (int, float)) and not isinstance(item, bool)
     elif isinstance(item, str):
         # Types with no JSON equivalent (str, dates, UUIDs, enums) are written
@@ -415,6 +428,17 @@ def _coerce_array_item(item: Any, item_type: type) -> Any:
     if not valid:
         raise ValueError(f"Invalid {item_type.__name__} array item {item!r}.")
     return item
+
+
+def _coerce_decimal_item(item: str) -> Decimal:
+    # Decimal raises InvalidOperation, not ValueError, and accepts NaN/Infinity.
+    try:
+        number = Decimal(item)
+    except InvalidOperation:
+        number = None
+    if number is None or not number.is_finite():
+        raise ValueError(f"Invalid Decimal array item {item!r}.")
+    return number
 
 
 def _coerce_bool(value: str) -> bool:

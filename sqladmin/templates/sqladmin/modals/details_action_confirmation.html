@@ -17,10 +17,16 @@
               </a>
             </div>
             <div class="col">
-              <a href="{{ url if method == 'GET' else '#' }}" class="btn btn-blue w-100"
-                {% if method != 'GET' %}data-action-url="{{ url }}" data-action-method="{{ method }}"{% endif %}>
+              {# Templates copied from an older version do not pass `method`, so only an explicit POST gets a form. #}
+              {% if method == 'POST' %}
+              <form method="post" action="{{ url }}">
+                <button type="submit" class="btn btn-blue w-100">{{ _("Yes") }}</button>
+              </form>
+              {% else %}
+              <a href="{{ url }}" class="btn btn-blue w-100">
                 {{ _("Yes") }}
               </a>
+              {% endif %}
             </div>
           </div>
         </div>

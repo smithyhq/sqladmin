@@ -90,11 +90,15 @@
             </a>
             {% else %}
             {% set action_url = model_view._url_for_action(request, custom_action) ~ '?pks=' ~ get_object_identifier(model) %}
-            {% set action_method = model_view._custom_actions_methods[custom_action] %}
-            <a href="{{ action_url if action_method == 'GET' else '#' }}" class="btn btn-secondary"
-              {% if action_method != 'GET' %}data-action-url="{{ action_url }}" data-action-method="{{ action_method }}"{% endif %}>
+            {% if model_view._custom_actions_methods[custom_action] == 'POST' %}
+            <form method="post" action="{{ action_url }}">
+              <button type="submit" class="btn btn-secondary">{{ label }}</button>
+            </form>
+            {% else %}
+            <a href="{{ action_url }}" class="btn btn-secondary">
               {{ label }}
             </a>
+            {% endif %}
             {% endif %}
           </div>
           {% endfor %}

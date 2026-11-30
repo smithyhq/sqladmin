@@ -1364,6 +1364,7 @@ def _redirect_with_get(func: Callable[..., Any]) -> Callable[..., Any]:
             request.method == "POST"
             and isinstance(response, Response)
             and "location" in response.headers
+            and 300 <= response.status_code < 400
         ):
             response.status_code = status.HTTP_303_SEE_OTHER
         return response
@@ -1401,7 +1402,8 @@ def action(
         method: HTTP method of the action - "GET" or "POST"
     """
 
-    if method not in ("GET", "POST"):
+    normalized_method = method.upper()
+    if normalized_method not in ("GET", "POST"):
         raise ValueError(f'Invalid method "{method}" for action "{name}"')
 
     @no_type_check
@@ -1413,7 +1415,7 @@ def action(
         func._include_in_schema = include_in_schema
         func._add_in_detail = add_in_detail
         func._add_in_list = add_in_list
-        func._method = method
+        func._method = normalized_method
         return _redirect_with_get(login_required(_is_accessible_required(func)))
 
     return wrap

@@ -556,11 +556,6 @@ $("[id^='action-custom-']").on('click', function () {
   );
 });
 
-$(document).on('click', '[data-action-url]', function (event) {
-  event.preventDefault();
-  submitCustomAction($(this).attr('data-action-url'), $(this).attr('data-action-method'));
-});
-
 // Select2 Tags
 $(':input[data-role="select2-tags"]').each(function () {
   $(this).select2({

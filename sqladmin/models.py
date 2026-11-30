@@ -13,6 +13,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     ClassVar,
+    Literal,
     no_type_check,
 )
 from typing import cast as typing_cast
@@ -923,7 +924,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         self._custom_actions_in_list: dict[str, str] = {}
         self._custom_actions_in_detail: dict[str, str] = {}
         self._custom_actions_confirmation: dict[str, str] = {}
-        self._custom_actions_methods: dict[str, str] = {}
+        self._custom_actions_methods: dict[str, Literal["GET", "POST"]] = {}
 
         self._column_type_formatters = self.column_type_formatters.copy()
         if (

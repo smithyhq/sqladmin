@@ -210,6 +210,7 @@ def test_model_action(client: TestClient) -> None:
     }
 
     request = Mock(Request)
+    request.scope = {}
     request.url_for = Mock()
 
     admin.views[0]._url_for_action(request, "test")

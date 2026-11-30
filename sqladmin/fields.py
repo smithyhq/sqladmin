@@ -17,6 +17,7 @@ from wtforms import Form, ValidationError, fields, widgets
 from sqladmin import widgets as sqladmin_widgets
 from sqladmin.ajax import QueryAjaxModelLoader
 from sqladmin.helpers import (
+    admin_url_for,
     file_display_label,
     get_object_identifier,
     is_http_url,
@@ -543,14 +544,16 @@ def file_display_formatter(obj: Any, prop: str, request: Any) -> Any:
     pk = get_object_identifier(obj)
 
     if path and value_is_filepath(path):
-        preview_url = request.url_for(
-            "admin:file_preview",
+        preview_url = admin_url_for(
+            request,
+            "file_preview",
             identity=identity,
             pk=pk,
             column_name=prop,
         )
-        download_url = request.url_for(
-            "admin:file_download",
+        download_url = admin_url_for(
+            request,
+            "file_download",
             identity=identity,
             pk=pk,
             column_name=prop,

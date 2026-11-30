@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING
 from starlette.datastructures import URL
 from starlette.requests import Request
 
+from sqladmin.helpers import admin_url_for
+
 if TYPE_CHECKING:
     from sqladmin.application import BaseView, ModelView
 
@@ -80,8 +82,8 @@ class ViewMenu(ItemMenu):
 
     def url(self, request: Request) -> str | URL:
         if self.view.is_model:
-            return request.url_for("admin:list", identity=self.view.identity)
-        return request.url_for(f"admin:view-{self.view.identity}")
+            return admin_url_for(request, "list", identity=self.view.identity)
+        return admin_url_for(request, f"view-{self.view.identity}")
 
     @property
     def display_name(self) -> str:

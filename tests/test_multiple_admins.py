@@ -8,7 +8,8 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from starlette.testclient import TestClient
 
-from sqladmin import Admin, ModelView
+from sqladmin import Admin, BaseView, ModelView, expose
+from sqladmin.authentication import AuthenticationBackend
 from tests.common import sync_engine as engine
 
 Base = declarative_base()
@@ -50,7 +51,7 @@ def app() -> Starlette:
     first = Admin(app=app, engine=engine, base_url="/first")
     first.add_view(CustomerAdmin)
 
-    second = Admin(app=app, engine=engine, base_url="/second")
+    second = Admin(app=app, engine=engine, base_url="/second", name="second")
     second.add_view(SupplierAdmin)
 
     async def outside(request: Request) -> PlainTextResponse:
@@ -91,3 +92,106 @@ def test_first_admin_is_unaffected(app: Starlette) -> None:
     assert 'href="http://testserver/first/customer/list"' in response.text
     assert "/second/" not in response.text
     assert outside.text == "http://testserver/first/"
+
+
+def test_second_admin_name_is_the_mount_name(app: Starlette) -> None:
+    with TestClient(app) as client:
+        response = client.get("/second/")
+
+    assert response.status_code == 200
+    mounts = {getattr(route, "name", None) for route in app.routes}
+    assert {"admin", "second"} <= mounts
+
+
+def test_duplicate_admin_name_fails_loudly(app: Starlette) -> None:
+    with pytest.raises(ValueError, match="admin"):
+        Admin(app=app, engine=engine, base_url="/third")
+
+
+class _DenyAll(AuthenticationBackend):
+    async def login(self, request: Request) -> bool:
+        return False
+
+    async def logout(self, request: Request) -> bool:
+        return True
+
+    async def authenticate(self, request: Request) -> bool:
+        return False
+
+
+def test_second_admin_unauthenticated_redirects_to_its_login() -> None:
+    app = Starlette()
+    Admin(app=app, engine=engine, base_url="/first")
+    Admin(
+        app=app,
+        engine=engine,
+        base_url="/second",
+        name="second",
+        authentication_backend=_DenyAll(secret_key="x"),
+    )
+
+    with TestClient(app) as client:
+        response = client.get("/second/", follow_redirects=False)
+
+    assert response.status_code == 302
+    assert response.headers["location"] == "http://testserver/second/login"
+
+
+class LinkView(BaseView):
+    name = "Link"
+
+    @expose("/link", identity="link")
+    async def link(self, request: Request) -> PlainTextResponse:
+        return PlainTextResponse(str(request.url_for("admin:index")))
+
+
+def test_custom_view_in_second_admin_can_link_to_first_admin() -> None:
+    app = Starlette()
+    Admin(app=app, engine=engine, base_url="/first")
+    second = Admin(app=app, engine=engine, base_url="/second", name="second")
+    second.add_view(LinkView)
+
+    with TestClient(app) as client:
+        response = client.get("/second/link")
+
+    assert response.status_code == 200
+    assert response.text == "http://testserver/first/"
+
+
+def test_single_admin_with_unrelated_route_named_admin() -> None:
+    app = Starlette()
+
+    async def home(request: Request) -> PlainTextResponse:
+        return PlainTextResponse(str(request.url_for("admin:index")))
+
+    app.add_route("/home", home, name="admin")
+    Admin(app=app, engine=engine)
+
+    with TestClient(app) as client:
+        response = client.get("/home")
+        index = client.get("/admin/")
+
+    assert response.status_code == 200
+    assert response.text == "http://testserver/admin/"
+    assert index.status_code == 200
+
+
+def test_fastapi_app_with_two_admins() -> None:
+    fastapi = pytest.importorskip("fastapi")
+    app = fastapi.FastAPI()
+
+    @app.get("/home")
+    def admin() -> str:
+        return "home"
+
+    Admin(app=app, engine=engine, base_url="/admin")
+    second = Admin(app=app, engine=engine, base_url="/second", name="second")
+    second.add_view(SupplierAdmin)
+
+    with TestClient(app) as client:
+        response = client.get("/second/")
+        first = client.get("/admin/")
+
+    assert response.status_code == 200
+    assert 'href="http://testserver/second/supplier/list"' in response.text
+    assert first.status_code == 200

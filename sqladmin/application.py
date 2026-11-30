@@ -52,6 +52,8 @@ from sqladmin.editors import collect_form_media
 from sqladmin.flash import get_flashed_messages
 from sqladmin.forms import WTFORMS_ATTRS, WTFORMS_ATTRS_REVERSED
 from sqladmin.helpers import (
+    ADMIN_NAME_SCOPE_KEY,
+    admin_url_for,
     get_object_identifier,
     is_async_session_maker,
     slugify_action_name,
@@ -89,37 +91,20 @@ def _save_button_clicked(form: FormData, label: str) -> bool:
     return form.get("save") in (label, gettext(label))
 
 
-class _AdminRouter:
-    """Router proxy that resolves ``admin:`` route names to one Admin's mount.
+class _AdminNameMiddleware:
+    """Record the name of the Admin handling a request in the ASGI scope.
 
-    ``request.url_for`` resolves names against the top-level router, which
-    returns the first ``Mount`` named ``admin``. When several ``Admin``
-    instances share one app, the ``admin:`` names used by templates and views
-    are rewritten to the mount name of the instance handling the request.
+    SQLAdmin's own URLs (templates, menu, redirects, static files) are built
+    with that name, see [admin_url_for][sqladmin.helpers.admin_url_for].
     """
 
-    def __init__(self, router: Any, mount_name: str) -> None:
-        self._router = router
-        self._mount_name = mount_name
-
-    def url_path_for(self, name: str, /, **path_params: Any) -> Any:
-        if name == "admin" or name.startswith("admin:"):
-            name = self._mount_name + name[len("admin") :]
-        return self._router.url_path_for(name, **path_params)
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._router, name)
-
-
-class _AdminRouteNameMiddleware:
-    def __init__(self, app: ASGIApp, mount_name: str) -> None:
+    def __init__(self, app: ASGIApp, name: str) -> None:
         self.app = app
-        self.mount_name = mount_name
+        self.name = name
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        router = scope.get("router")
-        if router is not None:
-            scope = {**scope, "router": _AdminRouter(router, self.mount_name)}
+        if scope["type"] in ("http", "websocket"):
+            scope[ADMIN_NAME_SCOPE_KEY] = self.name
         await self.app(scope, receive, send)
 
 
@@ -147,6 +132,7 @@ class BaseAdmin:
         authorization_backend: AuthorizationBackend | None = None,
         i18n_config: I18nConfig | None = None,
         audit_backend: AuditBackend | None = None,
+        name: str = "admin",
     ) -> None:
         self.app = app
         self.audit_backend = audit_backend or NullAuditBackend()
@@ -155,6 +141,7 @@ class BaseAdmin:
         )
         self.engine = engine
         self.base_url = base_url
+        self.name = name
         self.templates_dir = templates_dir
         self.title = title
         self.logo_url = logo_url
@@ -218,6 +205,7 @@ class BaseAdmin:
         templates.env.globals["min"] = min
         templates.env.globals["zip"] = zip
         templates.env.globals["admin"] = self
+        templates.env.globals["admin_url_for"] = admin_url_for
         templates.env.globals["is_list"] = lambda x: isinstance(x, (list, set))
         templates.env.globals["get_object_identifier"] = get_object_identifier
         templates.env.globals["get_flashed_messages"] = get_flashed_messages
@@ -590,6 +578,7 @@ class Admin(BaseAdminView):
         static_files_kwargs: dict[str, Any] | None = None,
         i18n_config: I18nConfig | None = None,
         audit_backend: AuditBackend | None = None,
+        name: str = "admin",
     ) -> None:
         """
         Args:
@@ -611,6 +600,11 @@ class Admin(BaseAdminView):
             i18n_config: Internationalization configuration. When provided, the
                 interface is translated per request and, if
                 ``language_switcher`` is set, a language switcher is shown.
+            name: Name the Admin is mounted under, which is also the prefix of
+                its route names (``"<name>:index"``). Give each Admin on the
+                same app a unique name; a duplicate raises ``ValueError``.
+                ``url_for("admin:...")`` always refers to the Admin named
+                ``admin``, the default.
         """
 
         super().__init__(
@@ -629,6 +623,7 @@ class Admin(BaseAdminView):
             authorization_backend=authorization_backend,
             i18n_config=i18n_config,
             audit_backend=audit_backend,
+            name=name,
         )
 
         static_files_kwargs = {**(static_files_kwargs or {}), "packages": ["sqladmin"]}
@@ -705,16 +700,16 @@ class Admin(BaseAdminView):
         self.admin.exception_handlers = {HTTPException: http_exception}
         self.admin.debug = debug
 
-        # Each Admin needs its own mount name so that ``admin:`` URLs resolve to
-        # this instance and not to another Admin mounted on the same app.
-        route_names = {getattr(route, "name", None) for route in self.app.routes}
-        mount_name, index = "admin", 1
-        while mount_name in route_names:
-            index += 1
-            mount_name = f"admin_{index}"
-        if mount_name != "admin":
-            self.admin.add_middleware(_AdminRouteNameMiddleware, mount_name=mount_name)
-        self.app.mount(base_url, app=self.admin, name=mount_name)
+        if any(
+            isinstance(route, Mount) and route.name == self.name
+            for route in self.app.routes
+        ):
+            raise ValueError(
+                f"An Admin named {self.name!r} is already mounted on this app. "
+                "Pass a unique `name` to each Admin."
+            )
+        self.admin.add_middleware(_AdminNameMiddleware, name=self.name)
+        self.app.mount(base_url, app=self.admin, name=self.name)
 
     @login_required
     async def index(self, request: Request) -> Response:
@@ -810,7 +805,7 @@ class Admin(BaseAdminView):
             logger.exception(e)
             referer_params["error"] = str(e)
 
-        url = URL(str(request.url_for("admin:list", identity=identity)))
+        url = URL(str(admin_url_for(request, "list", identity=identity)))
         url = url.include_query_params(**referer_params)
         return PlainTextResponse(content=str(url))
 
@@ -832,7 +827,7 @@ class Admin(BaseAdminView):
         if Secret.get(request) is not None:
             context["obj"] = obj
             context["secret_next_url"] = str(
-                request.url_for("admin:list", identity=identity)
+                admin_url_for(request, "list", identity=identity)
             )
             response = await self.templates.TemplateResponse(request, template, context)
             Secret.apply_no_store_headers(response)
@@ -1052,7 +1047,7 @@ class Admin(BaseAdminView):
             return response
 
         return RedirectResponse(
-            request.url_for("admin:index"), status_code=status.HTTP_302_FOUND
+            admin_url_for(request, "index"), status_code=status.HTTP_302_FOUND
         )
 
     async def logout(self, request: Request) -> Response:
@@ -1066,14 +1061,14 @@ class Admin(BaseAdminView):
 
         if not response:
             return RedirectResponse(
-                request.url_for("admin:login"), status_code=status.HTTP_302_FOUND
+                admin_url_for(request, "login"), status_code=status.HTTP_302_FOUND
             )
 
         if isinstance(response, Response):
             return response
 
         return RedirectResponse(
-            request.url_for("admin:index"), status_code=status.HTTP_302_FOUND
+            admin_url_for(request, "index"), status_code=status.HTTP_302_FOUND
         )
 
     @login_required
@@ -1135,7 +1130,7 @@ class Admin(BaseAdminView):
         identifier = get_object_identifier(obj)
 
         if _save_button_clicked(form, "Save"):
-            url = URL(str(request.url_for("admin:list", identity=identity)))
+            url = URL(str(admin_url_for(request, "list", identity=identity)))
             if request.url.query:
                 url = url.replace(query=request.url.query)
             return url
@@ -1143,9 +1138,9 @@ class Admin(BaseAdminView):
         if _save_button_clicked(form, "Save and continue editing") or (
             _save_button_clicked(form, "Save as new") and model_view.save_as_continue
         ):
-            return request.url_for("admin:edit", identity=identity, pk=identifier)
+            return admin_url_for(request, "edit", identity=identity, pk=identifier)
 
-        return request.url_for("admin:create", identity=identity)
+        return admin_url_for(request, "create", identity=identity)
 
     @staticmethod
     async def _handle_form_data(request: Request, obj: Any = None) -> FormData:

@@ -23,14 +23,14 @@
                   <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
                     {% for export_type in model_view.export_types %}
                     <li><a class="dropdown-item"
-                        href="{{ url_for('admin:export', identity=model_view.identity, export_type=export_type) }}">{{
+                        href="{{ admin_url_for(request, 'export', identity=model_view.identity, export_type=export_type) }}">{{
                         export_type | upper }}</a></li>
                     {% endfor %}
                   </ul>
                 </div>
                 {% elif model_view.export_types | length == 1 %}
                 <div class="ms-3 d-inline-block">
-                  <a href="{{ url_for('admin:export', identity=model_view.identity, export_type=model_view.export_types[0]) }}"
+                  <a href="{{ admin_url_for(request, 'export', identity=model_view.identity, export_type=model_view.export_types[0]) }}"
                     class="btn btn-secondary">
                     {{ _("Export") }}
                   </a>
@@ -40,13 +40,13 @@
                 {% if can_import %}
                 <div class="ms-3 d-inline-block">
                   <a class="btn btn-primary" id="action-import" href="#" data-name="{{ model_view.name }}"
-                    data-url="{{ url_for('admin:import', identity=model_view.identity) }}" data-bs-toggle="modal"
+                    data-url="{{ admin_url_for(request, 'import', identity=model_view.identity) }}" data-bs-toggle="modal"
                     data-bs-target="#modal-import">{{ _("Import CSV") }}</a>
                 </div>
                 {% endif %}
                 {% if model_view.can_create and model_view.check_can_create(request) %}
                 <div class="ms-3 d-inline-block">
-                  <a href="{{ url_for('admin:create', identity=model_view.identity) }}" class="btn btn-primary">
+                  <a href="{{ admin_url_for(request, 'create', identity=model_view.identity) }}" class="btn btn-primary">
                     + {{ _("New %(name)s", name=model_view.name) }}
                   </a>
                 </div>
@@ -79,7 +79,7 @@
                   <div class="dropdown-menu" aria-labelledby="dropdownMenuButton">
                     {% if can_delete_any %}
                     <a class="dropdown-item" id="action-delete" href="#" data-name="{{ model_view.name }}"
-                      data-url="{{ url_for('admin:delete', identity=model_view.identity) }}" data-bs-toggle="modal"
+                      data-url="{{ admin_url_for(request, 'delete', identity=model_view.identity) }}" data-bs-toggle="modal"
                       data-bs-target="#modal-delete">{{ _("Delete selected items") }}</a>
                     {% endif %}
                     {% for custom_action, label in list_actions.items() %}
@@ -156,13 +156,13 @@
                     </td>
                     <td class="text-end">
                       {% if model_view.check_can_view_details(request, row) %}
-                      <a href="{{ model_view._build_url_for('admin:details', request, row) }}" data-bs-toggle="tooltip"
+                      <a href="{{ model_view._build_url_for('details', request, row) }}" data-bs-toggle="tooltip"
                         data-bs-placement="top" title="{{ _('View') }}">
                         <span class="me-1"><i class="fa-solid fa-eye"></i></span>
                       </a>
                       {% endif %}
                       {% if model_view.check_can_edit(request, row) %}
-                      <a href="{{ model_view._build_url_for('admin:edit', request, row) }}{% if request.url.query %}?{{ request.url.query }}{% endif %}"
+                      <a href="{{ model_view._build_url_for('edit', request, row) }}{% if request.url.query %}?{{ request.url.query }}{% endif %}"
                         data-bs-toggle="tooltip" data-bs-placement="top" title="{{ _('Edit') }}">
                         <span class="me-1"><i class="fa-solid fa-pen-to-square"></i></span>
                       </a>
@@ -185,12 +185,12 @@
                     <td>
                       {% for elem, formatted_elem in zip(value, formatted_value) %}
                       {% if render_as_link and model_view.show_compact_lists %}
-                      <a href="{{ model_view._build_url_for('admin:details', request, elem) }}">({{ formatted_elem
+                      <a href="{{ model_view._build_url_for('details', request, elem) }}">({{ formatted_elem
                         }})</a>
                       {% elif model_view.show_compact_lists %}
                       ({{ formatted_elem }})
                       {% elif render_as_link %}
-                      <a href="{{ model_view._build_url_for('admin:details', request, elem) }}">{{ formatted_elem
+                      <a href="{{ model_view._build_url_for('details', request, elem) }}">{{ formatted_elem
                         }}</a><br />
                       {% else %}
                       {{ formatted_elem }}<br />

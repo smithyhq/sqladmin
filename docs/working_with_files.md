@@ -62,8 +62,18 @@ Preview and download routes require the same permissions as the details view
 
 If you are using a `FileField` for a nullable string column, you need to explicitly handle
 `<field_name>_checkbox` in `on_model_change` by setting the column to `None` when checked.
-Otherwise, checking `upload.filename` alone means there is no way to differentiate between
-an untouched input and a cleared input.
+The checkbox isn't included in `data`, so read it from the request form. For example, for 
+an `image` column:
+
+```python
+async def on_model_change(self, data, model, is_created, request):
+    form = await request.form()
+    if form.get("image_checkbox"):
+        data["image"] = None
+```
+
+Otherwise, checking `upload.filename` alone means there is no reliable way to differentiate
+between an untouched input and a cleared input.
 
 ## CDN or remote URLs
 

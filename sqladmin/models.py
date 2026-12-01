@@ -32,7 +32,6 @@ from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 from wtforms import Field, Form
-from wtforms.fields.core import UnboundField
 
 from sqladmin._queries import Query
 from sqladmin._types import (
@@ -54,7 +53,7 @@ from sqladmin.authorization import (
     AuthorizationBackend,
     custom_action,
 )
-from sqladmin.exceptions import InvalidModelError
+from sqladmin.exceptions import ImproperlyConfigured, InvalidModelError
 from sqladmin.formatters import BASE_FORMATTERS
 from sqladmin.forms import (
     WTFORMS_ATTRS,
@@ -769,13 +768,15 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         ```
     """
 
-    form_rules: ClassVar[list[str]] = []
-    """List of field names controlling the create and edit forms.
+    form_rules: ClassVar[Sequence[MODEL_ATTR]] = []
+    """List of model fields controlling the create and edit forms.
 
+    Fields can be given as strings or SQLAlchemy attributes (e.g. `User.name`).
     The order of this list sets the order in which the fields are rendered.
-    Fields must also be included by `form_columns` or not excluded by
-    `form_excluded_columns`. Unknown names are ignored and duplicates do not
-    render the field twice.
+    Fields must also be part of the form columns, i.e. included in
+    `form_columns` if set and not excluded by `form_excluded_columns`. Unknown
+    names are ignored and duplicates do not render the field twice. If none of
+    the rules match an eligible field, `ImproperlyConfigured` is raised.
 
     If set, this takes precedence over `form_create_rules` and
     `form_edit_rules`. If not set, those lists are used instead.
@@ -790,22 +791,28 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         ```
     """
 
-    form_create_rules: ClassVar[list[str]] = []
-    """List of field names controlling the create form.
+    form_create_rules: ClassVar[Sequence[MODEL_ATTR]] = []
+    """List of model fields controlling the create form.
 
+    Fields can be given as strings or SQLAlchemy attributes (e.g. `User.name`).
     The order of this list sets the order in which the fields are rendered.
-    Fields must also be included by `form_columns` or not excluded by
-    `form_excluded_columns`. Unknown names are ignored and duplicates do not
-    render the field twice. Ignored when `form_rules` is set.
+    Fields must also be part of the form columns, i.e. included in
+    `form_columns` if set and not excluded by `form_excluded_columns`. Unknown
+    names are ignored and duplicates do not render the field twice. If none of
+    the rules match an eligible field, `ImproperlyConfigured` is raised.
+    Ignored when `form_rules` is set.
     """
 
-    form_edit_rules: ClassVar[list[str]] = []
-    """List of field names controlling the edit form.
+    form_edit_rules: ClassVar[Sequence[MODEL_ATTR]] = []
+    """List of model fields controlling the edit form.
 
+    Fields can be given as strings or SQLAlchemy attributes (e.g. `User.name`).
     The order of this list sets the order in which the fields are rendered.
-    Fields must also be included by `form_columns` or not excluded by
-    `form_excluded_columns`. Unknown names are ignored and duplicates do not
-    render the field twice. Ignored when `form_rules` is set.
+    Fields must also be part of the form columns, i.e. included in
+    `form_columns` if set and not excluded by `form_excluded_columns`. Unknown
+    names are ignored and duplicates do not render the field twice. If none of
+    the rules match an eligible field, `ImproperlyConfigured` is raised.
+    Ignored when `form_rules` is set.
     """
 
     # General options
@@ -1653,7 +1660,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         """
 
     async def scaffold_form(
-        self, rules: builtins.list[str] | None = None
+        self, rules: Sequence[MODEL_ATTR] | None = None
     ) -> type[Form]:
         if self.form is not None:
             return self.form
@@ -1661,7 +1668,15 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         only = self._form_prop_names
         if rules:
             eligible = set(self._form_prop_names)
-            only = [name for name in dict.fromkeys(rules) if name in eligible]
+            normalized = (self._get_prop_name(rule) for rule in rules)
+            only = [name for name in dict.fromkeys(normalized) if name in eligible]
+
+            if not only:
+                raise ImproperlyConfigured(
+                    f"{type(self).__name__} form rules do not match any eligible "
+                    f"form field. Configured rules: {list(rules)}. "
+                    f"Eligible fields: {self._form_prop_names}."
+                )
 
         self._ajax_relation_names = set(self._form_ajax_refs.keys())
 
@@ -1678,8 +1693,6 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             form_include_pk=self.form_include_pk,
             form_converter=self.form_converter,
         )
-        if rules:
-            self._validate_form_class(rules, form)
         return form
 
     def search_placeholder(self) -> str:
@@ -1948,20 +1961,3 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         else:
             self._form_create_rules = self.form_create_rules
             self._form_edit_rules = self.form_edit_rules
-
-    def _validate_form_class(
-        self, ruleset: builtins.list[Any], form_class: type[Form]
-    ) -> None:
-        form_fields = []
-        for name, obj in form_class.__dict__.items():
-            if isinstance(obj, UnboundField):
-                form_fields.append(name)
-
-        missing_fields = []
-        if ruleset:
-            for field_name in form_fields:
-                if field_name not in ruleset:
-                    missing_fields.append(field_name)
-
-        for field_name in missing_fields:
-            delattr(form_class, field_name)

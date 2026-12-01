@@ -608,12 +608,10 @@ def test_form_field_order_follows_configured_rules(client: TestClient) -> None:
         "birthdate",
         "status",
     ]
-    ids = [
-        name
-        for name in _rendered_form_field_ids(response.text)
-        if name in expected_create
-    ]
+    field_ids = _rendered_form_field_ids(response.text)
+    ids = [name for name in field_ids if name in expected_create]
     assert ids == expected_create
+    assert "meta_data" not in field_ids
 
     with session_maker() as session:
         user = User(name="Joe")
@@ -632,12 +630,11 @@ def test_form_field_order_follows_configured_rules(client: TestClient) -> None:
         "profile",
         "birthdate",
     ]
-    ids = [
-        name
-        for name in _rendered_form_field_ids(response.text)
-        if name in expected_edit
-    ]
+    field_ids = _rendered_form_field_ids(response.text)
+    ids = [name for name in field_ids if name in expected_edit]
     assert ids == expected_edit
+    assert "meta_data" not in field_ids
+    assert "status" not in field_ids
 
 
 def test_create_endpoint_with_required_fields(client: TestClient) -> None:

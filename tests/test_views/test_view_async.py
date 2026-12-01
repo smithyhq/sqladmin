@@ -1,5 +1,6 @@
 import enum
 import json
+import re
 from collections.abc import AsyncGenerator
 from typing import Any
 
@@ -204,6 +205,20 @@ async def client(prepare_database: Any) -> AsyncGenerator[AsyncClient, None]:
         yield client
 
 
+_FORM_CONTROL_ID = re.compile(r'<(?:input|select|textarea)\b[^>]*\bid="([^"]+)"')
+
+
+def _rendered_form_field_ids(html: str) -> list[str]:
+    marker = '<fieldset class="form-fieldset">'
+    assert marker in html, "expected form fieldset was not rendered"
+
+    fieldset = html.split(marker, 1)[1]
+    assert "</fieldset>" in fieldset, "form fieldset was not closed"
+
+    fieldset = fieldset.split("</fieldset>", 1)[0]
+    return _FORM_CONTROL_ID.findall(fieldset)
+
+
 class UserAdmin(ModelView, model=User):
     column_list = [
         User.id,
@@ -240,6 +255,21 @@ class UserAdmin(ModelView, model=User):
     }
     save_as = True
     can_import = True
+    form_create_rules = [
+        "name",
+        "email",
+        "addresses",
+        "profile",
+        "date_of_birth",
+        "status",
+    ]
+    form_edit_rules = [
+        "name",
+        "email",
+        "addresses",
+        "profile",
+        "date_of_birth",
+    ]
 
 
 class AddressAdmin(ModelView, model=Address):
@@ -1003,6 +1033,49 @@ async def test_update_get_page(client: AsyncClient) -> None:
     assert '<select class="form-control" id="user" name="user">' in response.text
     assert '<option value="__None"></option>' in response.text
     assert '<option selected value="1">User 1</option>' in response.text
+
+
+async def test_form_field_order_follows_configured_rules(
+    client: AsyncClient,
+) -> None:
+    response = await client.get("/admin/user/create")
+
+    assert response.status_code == 200
+    expected_create = [
+        "name",
+        "email",
+        "addresses",
+        "profile",
+        "date_of_birth",
+        "status",
+    ]
+    field_ids = _rendered_form_field_ids(response.text)
+    ids = [name for name in field_ids if name in expected_create]
+    assert ids == expected_create
+    assert "meta_data" not in field_ids
+
+    async with session_maker() as session:
+        user = User(name="Joe")
+        session.add(user)
+        await session.flush()
+        user_id = user.id
+        await session.commit()
+
+    response = await client.get(f"/admin/user/edit/{user_id}")
+
+    assert response.status_code == 200
+    expected_edit = [
+        "name",
+        "email",
+        "addresses",
+        "profile",
+        "date_of_birth",
+    ]
+    field_ids = _rendered_form_field_ids(response.text)
+    ids = [name for name in field_ids if name in expected_edit]
+    assert ids == expected_edit
+    assert "meta_data" not in field_ids
+    assert "status" not in field_ids
 
 
 async def test_update_submit_form(client: AsyncClient) -> None:

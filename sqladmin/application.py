@@ -340,15 +340,22 @@ class BaseAdmin:
             ```
         """
 
-        view._admin_ref = self
-        # Set database engine from Admin instance
-        view.session_maker = self.session_maker
-        view.is_async = self.is_async
-        view.ajax_lookup_url = urljoin(
-            self.base_url + "/", f"{view.identity}/ajax/lookup"
-        )
-        view.templates = self.templates
+        settings: dict[str, Any] = {
+            "_admin_ref": self,
+            # Set database engine from Admin instance
+            "session_maker": self.session_maker,
+            "is_async": self.is_async,
+            "ajax_lookup_url": urljoin(
+                self.base_url + "/", f"{view.identity}/ajax/lookup"
+            ),
+            "templates": self.templates,
+        }
+        for key, value in settings.items():
+            setattr(view, key, value)
         view_instance = view()
+        # The same class can be added to several Admins, in which case the class
+        # attributes hold the last one's values. Each instance keeps its own.
+        vars(view_instance).update(settings)
 
         self._find_decorated_funcs(
             view, view_instance, self._handle_action_decorated_func
@@ -380,9 +387,11 @@ class BaseAdmin:
             ```
         """
 
-        view._admin_ref = self
-        view.templates = self.templates
+        settings: dict[str, Any] = {"_admin_ref": self, "templates": self.templates}
+        for key, value in settings.items():
+            setattr(view, key, value)
         view_instance = view()
+        vars(view_instance).update(settings)
 
         self._find_decorated_funcs(
             view, view_instance, self._handle_expose_decorated_func

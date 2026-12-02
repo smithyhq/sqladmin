@@ -1,7 +1,7 @@
 from collections.abc import Generator
 
 import pytest
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Column, Integer, String, create_engine
 from sqlalchemy.orm import declarative_base
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -195,3 +195,48 @@ def test_fastapi_app_with_two_admins() -> None:
     assert response.status_code == 200
     assert 'href="http://testserver/second/supplier/list"' in response.text
     assert first.status_code == 200
+
+
+def test_same_view_in_two_admins_uses_each_admins_engine(tmp_path) -> None:
+    first_engine = create_engine(f"sqlite:///{tmp_path / 'first.db'}")
+    second_engine = create_engine(f"sqlite:///{tmp_path / 'second.db'}")
+    Base.metadata.create_all(first_engine)
+    Base.metadata.create_all(second_engine)
+
+    app = Starlette()
+    first = Admin(app=app, engine=first_engine, base_url="/first")
+    first.add_view(CustomerAdmin)
+    second = Admin(app=app, engine=second_engine, base_url="/second", name="second")
+    second.add_view(CustomerAdmin)
+
+    with TestClient(app) as client:
+        client.post("/first/customer/create", data={"name": "Only in first"})
+        first_list = client.get("/first/customer/list")
+        second_list = client.get("/second/customer/list")
+
+    assert "Only in first" in first_list.text
+    assert "Only in first" not in second_list.text
+
+    first_view, second_view = first.views[0], second.views[0]
+    assert first_view.session_maker.kw["bind"] is first_engine
+    assert second_view.session_maker.kw["bind"] is second_engine
+    assert first_view.ajax_lookup_url.startswith("/first/")
+    assert second_view.ajax_lookup_url.startswith("/second/")
+    # As before, the class itself holds the settings of the last Admin.
+    assert CustomerAdmin.session_maker.kw["bind"] is second_engine
+
+    first_engine.dispose()
+    second_engine.dispose()
+
+
+def test_same_base_view_in_two_admins_renders_with_each_admins_templates() -> None:
+    app = Starlette()
+    first = Admin(app=app, engine=engine, base_url="/first", title="First")
+    first.add_view(LinkView)
+    second = Admin(app=app, engine=engine, base_url="/second", name="second")
+    second.add_view(LinkView)
+
+    assert first.views[0].templates is first.templates
+    assert second.views[0].templates is second.templates
+    assert first.views[0]._admin_ref is first
+    assert second.views[0]._admin_ref is second

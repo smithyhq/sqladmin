@@ -794,3 +794,6 @@ SQLAdmin's own links, redirects and login redirects always use the name of the `
 handling the request. Your own `request.url_for("admin:...")` calls are never rewritten:
 they always point to the `Admin` named `admin`. Use `"reports:..."` to link to the other
 one. Mounting two Admins with the same name raises a `ValueError`.
+
+The same view class can be added to more than one `Admin`. Each `Admin` uses its own
+engine or session maker, templates and URLs for it.

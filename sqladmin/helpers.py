@@ -22,7 +22,8 @@ from sqlalchemy import Column
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import RelationshipProperty
-from starlette.datastructures import MultiDict
+from starlette.datastructures import URL, MultiDict
+from starlette.requests import Request
 
 from sqladmin._types import MODEL_PROPERTY, SESSION_MAKER
 
@@ -80,6 +81,22 @@ postgres_interval_re = re.compile(
     r"(?:\.(?P<microseconds>\d{1,6}))?"
     r")?$"
 )
+
+
+ADMIN_NAME_SCOPE_KEY = "sqladmin.name"
+
+
+def admin_url_for(request: Request, name: str, **path_params: Any) -> URL:
+    """Build the URL of a route belonging to the Admin handling ``request``.
+
+    SQLAdmin's own links go through this helper so that they point at the Admin
+    instance serving the request, whatever name it is mounted under. Code in
+    your own views and templates can keep using ``request.url_for("admin:...")``,
+    which always resolves against the Admin named ``admin``.
+    """
+
+    prefix = request.scope.get(ADMIN_NAME_SCOPE_KEY, "admin")
+    return request.url_for(f"{prefix}:{name}", **path_params)
 
 
 def prettify_class_name(name: str) -> str:

@@ -1106,6 +1106,72 @@ def test_dotted_list_column_is_loaded_with_the_rows(client: TestClient) -> None:
     assert len(_statements_during(export_csv)) == export_statements
 
 
+def test_dotted_export_column_is_loaded_with_the_rows() -> None:
+    # column_export_list, not column_list, decides what the export loads
+    class AddressExportAdmin(ModelView, model=Address):
+        column_list = ["id"]
+        column_export_list = ["id", "user.profile.id"]
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(AddressExportAdmin)
+
+    def add_addresses(count: int) -> None:
+        with session_maker() as session:
+            for _ in range(count):
+                user = User(name="John Doe", profile=Profile())
+                session.add(user)
+                session.flush()
+                session.add(Address(user_id=user.id))
+            session.commit()
+
+    with TestClient(app=local_app, base_url="http://testserver") as client:
+
+        def export_csv() -> None:
+            client.get("/admin/address/export/csv").raise_for_status()
+
+        add_addresses(1)
+        response = client.get("/admin/address/export/csv")
+        assert response.text == "id,user.profile.id\r\n1,1\r\n"
+        statements = len(_statements_during(export_csv))
+
+        add_addresses(2)
+        assert len(_statements_during(export_csv)) == statements
+
+
+def test_dynamic_and_write_only_relationships_are_not_eager_loaded() -> None:
+    from types import SimpleNamespace
+
+    from sqlalchemy.orm import DeclarativeBase, Mapped, WriteOnlyMapped, mapped_column
+
+    class Local(DeclarativeBase):
+        pass
+
+    class Owner(Local):
+        __tablename__ = "owner"
+        id: Mapped[int] = mapped_column(primary_key=True)
+        pets = relationship("Pet", lazy="dynamic", viewonly=True)
+        toys: WriteOnlyMapped["Toy"] = relationship(viewonly=True)
+
+    class Pet(Local):
+        __tablename__ = "pet"
+        id: Mapped[int] = mapped_column(primary_key=True)
+        owner_id: Mapped[int] = mapped_column(ForeignKey("owner.id"))
+        owner = relationship(Owner)
+
+    class Toy(Local):
+        __tablename__ = "toy"
+        id: Mapped[int] = mapped_column(primary_key=True)
+        owner_id: Mapped[int] = mapped_column(ForeignKey("owner.id"))
+
+    def loads(model: Any, names: list[str]) -> list[Any]:
+        return ModelView._build_relation_loads(SimpleNamespace(model=model), names)  # type: ignore[arg-type]
+
+    assert loads(Owner, ["pets", "pets.id", "toys"]) == []
+    # the path stops at the dynamic relationship: owner is still loaded
+    assert len(loads(Pet, ["owner.pets.id"])) == 1
+
+
 def test_export_bad_type_is_404(client: TestClient) -> None:
     response = client.get("/admin/user/export/bad_type")
     assert response.status_code == 404

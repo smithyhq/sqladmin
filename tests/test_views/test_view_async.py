@@ -199,7 +199,7 @@ async def prepare_database() -> AsyncGenerator[None, None]:
 
 
 @pytest.fixture
-async def client(prepare_database: Any) -> AsyncGenerator[AsyncClient, None]:
+async def client() -> AsyncGenerator[AsyncClient, None]:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         yield client
@@ -1272,9 +1272,7 @@ async def test_dotted_list_column_is_loaded_with_the_rows(client: AsyncClient) -
     assert len(await _statements_during(export_csv)) == export_statements
 
 
-async def test_dotted_export_column_is_loaded_with_the_rows(
-    prepare_database: Any,
-) -> None:
+async def test_dotted_export_column_is_loaded_with_the_rows() -> None:
     # column_export_list, not column_list, decides what the export loads
     class AddressExportAdmin(ModelView, model=Address):
         column_list = ["id"]

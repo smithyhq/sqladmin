@@ -1,0 +1,304 @@
+# French translations for SQLAdmin.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the SQLAdmin project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: SQLAdmin VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-09-16 14:31+0000\n"
+"PO-Revision-Date: 2026-12-04 09:46+0100\n"
+"Last-Translator: Éloi Rivard\n"
+"Language: fr\n"
+"Language-Team: fr <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: sqladmin/contrib/rbac.py:369
+msgid "List"
+msgstr "Liste"
+
+#: sqladmin/contrib/rbac.py:370
+msgid "Details"
+msgstr "Détails"
+
+#: sqladmin/contrib/rbac.py:371
+msgid "Create"
+msgstr "Créer"
+
+#: sqladmin/contrib/rbac.py:372 sqladmin/templates/sqladmin/details.html:80
+#: sqladmin/templates/sqladmin/list.html:166
+msgid "Edit"
+msgstr "Modifier"
+
+#: sqladmin/contrib/rbac.py:373 sqladmin/templates/sqladmin/details.html:73
+#: sqladmin/templates/sqladmin/list.html:174
+#: sqladmin/templates/sqladmin/modals/delete.html:21
+msgid "Delete"
+msgstr "Supprimer"
+
+#: sqladmin/contrib/rbac.py:374 sqladmin/templates/sqladmin/list.html:21
+#: sqladmin/templates/sqladmin/list.html:35
+msgid "Export"
+msgstr "Exporter"
+
+#: sqladmin/contrib/rbac.py:375
+#: sqladmin/templates/sqladmin/modals/import.html:44
+msgid "Import"
+msgstr "Importer"
+
+#: sqladmin/contrib/rbac.py:423
+msgid "Access"
+msgstr "Accès"
+
+#: sqladmin/contrib/rbac.py:467
+msgid "Page"
+msgstr "Page"
+
+#: sqladmin/contrib/rbac.py:467 sqladmin/contrib/rbac.py:573
+msgid "Permissions"
+msgstr "Permissions"
+
+#: sqladmin/contrib/rbac.py:627
+#, python-format
+msgid "You are not allowed to grant: %(permissions)s"
+msgstr "Vous n’êtes pas autorisé à accorder : %(permissions)s"
+
+#: sqladmin/templates/sqladmin/create.html:7
+#: sqladmin/templates/sqladmin/list.html:50
+#, python-format
+msgid "New %(name)s"
+msgstr "Créer %(name)s"
+
+#: sqladmin/templates/sqladmin/create.html:24
+#: sqladmin/templates/sqladmin/edit.html:26
+#: sqladmin/templates/sqladmin/modals/delete.html:16
+#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:16
+#: sqladmin/templates/sqladmin/modals/import.html:39
+#: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:16
+msgid "Cancel"
+msgstr "Annuler"
+
+#: sqladmin/templates/sqladmin/create.html:30
+#: sqladmin/templates/sqladmin/edit.html:32
+msgid "Save"
+msgstr "Enregistrer"
+
+#: sqladmin/templates/sqladmin/create.html:32
+#: sqladmin/templates/sqladmin/edit.html:33
+msgid "Save and continue editing"
+msgstr "Enregistrer et continuer la modification"
+
+#: sqladmin/templates/sqladmin/create.html:34
+#: sqladmin/templates/sqladmin/edit.html:38
+msgid "Save and add another"
+msgstr "Enregistrer et ajouter un autre"
+
+#: sqladmin/templates/sqladmin/details.html:18
+msgid "Column"
+msgstr "Colonne"
+
+#: sqladmin/templates/sqladmin/details.html:19
+msgid "Value"
+msgstr "Valeur"
+
+#: sqladmin/templates/sqladmin/details.html:65
+msgid "Go Back"
+msgstr "Retour"
+
+#: sqladmin/templates/sqladmin/edit.html:7
+#, python-format
+msgid "Edit %(name)s"
+msgstr "Modifier %(name)s"
+
+#: sqladmin/templates/sqladmin/edit.html:36
+msgid "Save as new"
+msgstr "Enregistrer comme nouveau"
+
+#: sqladmin/templates/sqladmin/layout.html:28
+msgid "Logout"
+msgstr "Déconnexion"
+
+#: sqladmin/templates/sqladmin/layout.html:44
+msgid "Language"
+msgstr "Langue"
+
+#: sqladmin/templates/sqladmin/list.html:44
+#: sqladmin/templates/sqladmin/modals/import.html:7
+msgid "Import CSV"
+msgstr "Importer un CSV"
+
+#: sqladmin/templates/sqladmin/list.html:67
+msgid "You are not authorized to view these records."
+msgstr "Vous n’êtes pas autorisé à consulter ces enregistrements."
+
+#: sqladmin/templates/sqladmin/list.html:76
+msgid "Actions"
+msgstr "Actions"
+
+#: sqladmin/templates/sqladmin/list.html:83
+msgid "Delete selected items"
+msgstr "Supprimer les éléments sélectionnés"
+
+#: sqladmin/templates/sqladmin/list.html:106
+#: sqladmin/templates/sqladmin/list.html:108
+msgid "Search"
+msgstr "Rechercher"
+
+#: sqladmin/templates/sqladmin/list.html:124
+msgid "Select all"
+msgstr "Tout sélectionner"
+
+#: sqladmin/templates/sqladmin/list.html:155
+msgid "Select item"
+msgstr "Sélectionner l’élément"
+
+#: sqladmin/templates/sqladmin/list.html:160
+msgid "View"
+msgstr "Voir"
+
+#: sqladmin/templates/sqladmin/list.html:220
+#, python-format
+msgid "Showing %(start)s to %(end)s of %(count)s items"
+msgstr "Éléments %(start)s à %(end)s sur %(count)s"
+
+#: sqladmin/templates/sqladmin/list.html:233
+msgid "prev"
+msgstr "précédent"
+
+#: sqladmin/templates/sqladmin/list.html:246
+msgid "next"
+msgstr "suivant"
+
+#: sqladmin/templates/sqladmin/list.html:252
+msgid "Show"
+msgstr "Afficher"
+
+#: sqladmin/templates/sqladmin/list.html:255
+#: sqladmin/templates/sqladmin/list.html:261
+#, python-format
+msgid "%(size)s / Page"
+msgstr "%(size)s / page"
+
+#: sqladmin/templates/sqladmin/list.html:274
+msgid "Filters"
+msgstr "Filtres"
+
+#: sqladmin/templates/sqladmin/login.html:6
+#, python-format
+msgid "Login to %(title)s"
+msgstr "Connexion à %(title)s"
+
+#: sqladmin/templates/sqladmin/login.html:8
+msgid "Username"
+msgstr "Nom d’utilisateur"
+
+#: sqladmin/templates/sqladmin/login.html:10
+#: sqladmin/templates/sqladmin/login.html:14
+msgid "Enter username"
+msgstr "Saisissez le nom d’utilisateur"
+
+#: sqladmin/templates/sqladmin/login.html:19
+#: sqladmin/templates/sqladmin/login.html:23
+#: sqladmin/templates/sqladmin/login.html:27
+msgid "Password"
+msgstr "Mot de passe"
+
+#: sqladmin/templates/sqladmin/login.html:32
+msgid "Login"
+msgstr "Se connecter"
+
+#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:5
+#: sqladmin/templates/sqladmin/modals/import.html:4
+#: sqladmin/templates/sqladmin/modals/import.html:58
+#: sqladmin/templates/sqladmin/modals/import.html:78
+#: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:5
+#: sqladmin/templates/sqladmin/secret_modal.html:9
+msgid "Close"
+msgstr "Fermer"
+
+#: sqladmin/templates/sqladmin/secret_modal.html:26
+msgid "Done"
+msgstr "Terminé"
+
+#: sqladmin/templates/sqladmin/filters/lookup_filter.html:12
+msgid "Clear filter"
+msgstr "Effacer le filtre"
+
+#: sqladmin/templates/sqladmin/filters/operation_filter.html:36
+msgid "Apply Filter"
+msgstr "Appliquer le filtre"
+
+#: sqladmin/templates/sqladmin/modals/delete.html:8
+msgid "Please confirm"
+msgstr "Veuillez confirmer"
+
+#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:21
+#: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:21
+msgid "Yes"
+msgstr "Oui"
+
+#: sqladmin/templates/sqladmin/modals/import.html:11
+msgid "Choose CSV file"
+msgstr "Choisir un fichier CSV"
+
+#: sqladmin/templates/sqladmin/modals/import.html:14
+msgid "No file selected"
+msgstr "Aucun fichier sélectionné"
+
+#: sqladmin/templates/sqladmin/modals/import.html:18
+msgid "Skip invalid rows and continue import"
+msgstr "Ignorer les lignes invalides et poursuivre l’import"
+
+#: sqladmin/templates/sqladmin/modals/import.html:21
+msgid "Import progress"
+msgstr "Progression de l’import"
+
+#: sqladmin/templates/sqladmin/modals/import.html:25
+#: sqladmin/templates/sqladmin/modals/import.html:30
+#, python-format
+msgid "%(processed)s/%(total)s rows processed"
+msgstr "%(processed)s/%(total)s lignes traitées"
+
+#: sqladmin/templates/sqladmin/modals/import.html:27
+#, python-format
+msgid ""
+"%(imported)s imported, %(skipped)s skipped, %(processed)s/%(total)s rows "
+"processed"
+msgstr ""
+"%(imported)s importées, %(skipped)s ignorées, %(processed)s/%(total)s "
+"lignes traitées"
+
+#: sqladmin/templates/sqladmin/modals/import.html:29
+#, python-format
+msgid ""
+"%(imported)s imported, %(skipped)s skipped, %(processed)s/%(total)s rows "
+"processed - saving valid rows... (%(seconds)ss)"
+msgstr ""
+"%(imported)s importées, %(skipped)s ignorées, %(processed)s/%(total)s "
+"lignes traitées – enregistrement des lignes valides… (%(seconds)s s)"
+
+#: sqladmin/templates/sqladmin/modals/import.html:60
+msgid "Import result"
+msgstr "Résultat de l’import"
+
+#: sqladmin/templates/sqladmin/modals/import.html:63
+msgid "Missed rows"
+msgstr "Lignes non importées"
+
+#: sqladmin/templates/sqladmin/modals/import.html:66
+msgid "Download CSV"
+msgstr "Télécharger le CSV"
+
+#: sqladmin/templates/sqladmin/modals/import.html:69
+msgid "Download TXT"
+msgstr "Télécharger le TXT"
+
+#: sqladmin/templates/sqladmin/modals/import.html:82
+msgid "Refresh list"
+msgstr "Actualiser la liste"
+

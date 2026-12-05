@@ -21,7 +21,7 @@ actions = \
 # ARGS used for `test`. `PY_ARGS` used for `lint` and `format`
 PY_ARGS := $(or $(filter %.py,$(ARGS)),sqladmin tests)
 
-# Locale code for `i18n-init` (e.g. `make i18n-init LOCALE=fr`)
+# Locale code for `i18n-init` (e.g. `make i18n-init LOCALE=es`)
 LOCALE ?=
 
 setup:
@@ -52,7 +52,7 @@ i18n-extract:
 	uv run pybabel extract -F pyproject.toml --project=SQLAdmin -k lazy_gettext -o sqladmin/translations/admin.pot .
 	uv run pybabel update -i sqladmin/translations/admin.pot -d sqladmin/translations -D admin
 
-# Create a catalog for a new locale, e.g. `make i18n-init LOCALE=fr`.
+# Create a catalog for a new locale, e.g. `make i18n-init LOCALE=es`.
 i18n-init:
 	uv run pybabel init -i sqladmin/translations/admin.pot -d sqladmin/translations -D admin -l $(LOCALE)
 

@@ -403,6 +403,7 @@ def test_import_csv_reports_invalid_numeric_value(
     assert result["skipped"] == 1
     assert result["missed_rows"][0]["errors"][column]
 
+
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     ("raw", "expected"),

@@ -393,8 +393,9 @@ def _coerce_scalar(type_: type, value: str) -> Any:
     try:
         return type_(value)  # type: ignore[call-arg]
     except decimal.InvalidOperation as exc:
-        # Decimal raises InvalidOperation, which is not a ValueError.
-        raise ValueError(f"Invalid value {value!r}.") from exc
+        # Decimal raises InvalidOperation, which is not a ValueError. Its
+        # message adds nothing, so the caller reports the bare value.
+        raise ValueError() from exc
 
 
 def _coerce_json(column: Column, value: str, type_: type) -> Any:
@@ -554,8 +555,10 @@ def merge_import_row_data(
         try:
             merged[column_name] = coerce_column_value(column, raw_value)
         except (TypeError, ValueError) as exc:
+            message = f"Invalid value {raw_value!r} for column {column_name}"
+            detail = str(exc)
             errors.setdefault(column_name, []).append(
-                f"Invalid value {raw_value!r} for column {column_name}: {exc}"
+                f"{message}: {detail}" if detail else f"{message}."
             )
 
     return merged, errors

@@ -2006,8 +2006,9 @@ where you can view details of a single User.</p>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
 <p>You can show related model's attributes by using a string value. For example
-"address.zip_code" will load the relationship but it will trigger extra queries for each
-relationship loading.</p>
+"address.zip_code" shows the <code>zip_code</code> of each row's <code>address</code>. The relationships on
+such a path are loaded with the rows (<code>selectinload</code>), on the list, details and export
+pages, so they do not cost a query per row.</p>
 </div>
 <h2 id="pagination-options">Pagination options</h2>
 <p>The pagination options in the list page can be configured. The available options include:</p>

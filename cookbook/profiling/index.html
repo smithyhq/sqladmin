@@ -1480,27 +1480,28 @@ that adds its viewer as an admin page, behind your admin login.</p>
 <p>The first four are development tools. Do not leave any of them enabled on a public
 deployment — see <a href="#security">Security</a>.</p>
 <h2 id="when-the-admin-itself-is-slow">When the admin itself is slow</h2>
-<p>SQLAdmin eager-loads (<code>selectinload</code>) every relationship you list directly in
-<code>column_list</code> or <code>column_details_list</code>, so adding <code>Post.user</code> to a list page costs one
-extra query, not one per row. A few things are not covered by that:</p>
+<p>SQLAdmin eager-loads (<code>selectinload</code>) every relationship you list in <code>column_list</code>,
+<code>column_details_list</code> or <code>column_export_list</code>, including each relationship on a dotted
+path such as <code>"user.company.name"</code>, so adding <code>Post.user</code> to a list page costs one extra
+query, not one per row. A few things are not covered by that:</p>
 <ul>
 <li>
-<p><strong>Dotted paths and properties.</strong> <code>column_list = ["user.name"]</code>, or a <code>@property</code> that
-  walks relationships, lazy-loads per row. On a ten-row page these took 12 and 22 queries
-  respectively. Override <code>list_query</code> (or <code>details_query</code>) to load what they touch:</p>
+<p><strong>Properties.</strong> A <code>@property</code> that walks relationships lazy-loads per row. On a
+  ten-row page one took 22 queries. Override <code>list_query</code> (or <code>details_query</code>) to load
+  what it touches:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy</span><span class="w"> </span><span class="kn">import</span> <span class="n">select</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy.orm</span><span class="w"> </span><span class="kn">import</span> <span class="n">selectinload</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">PostAdmin</span><span class="p">(</span><span class="n">ModelView</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="n">Post</span><span class="p">):</span>
-    <span class="n">column_list</span> <span class="o">=</span> <span class="p">[</span><span class="n">Post</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="s2">&quot;user.name&quot;</span><span class="p">,</span> <span class="s2">&quot;author_company&quot;</span><span class="p">]</span>
+    <span class="n">column_list</span> <span class="o">=</span> <span class="p">[</span><span class="n">Post</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="s2">&quot;author_company&quot;</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">list_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">select</span><span class="p">(</span><span class="n">Post</span><span class="p">)</span><span class="o">.</span><span class="n">options</span><span class="p">(</span>
             <span class="n">selectinload</span><span class="p">(</span><span class="n">Post</span><span class="o">.</span><span class="n">user</span><span class="p">)</span><span class="o">.</span><span class="n">selectinload</span><span class="p">(</span><span class="n">User</span><span class="o">.</span><span class="n">company</span><span class="p">)</span>
         <span class="p">)</span>
 </code></pre></div>
-<p>With that override, both columns together cost 4 queries.</p>
+<p>With that override, the page costs 4 queries, however many rows it shows.</p>
 </li>
 <li>
 <p><strong>To-many relationships in <code>column_list</code>.</strong> They are eager-loaded in full. A user with

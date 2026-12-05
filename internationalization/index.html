@@ -1221,8 +1221,8 @@
 
 <p>SQLAdmin can translate its interface into multiple languages using
 <a href="https://babel.pocoo.org/">Babel</a>. Compiled catalogs for Azerbaijani (<code>az</code>),
-German (<code>de</code>), English (<code>en</code>), Russian (<code>ru</code>), Turkish (<code>tr</code>) and Japanese (<code>ja</code>)
-ship with the package.</p>
+German (<code>de</code>), English (<code>en</code>), French (<code>fr</code>), Russian (<code>ru</code>), Turkish (<code>tr</code>) and
+Japanese (<code>ja</code>) ship with the package.</p>
 <p>Translation is optional. Install the extra to enable it:</p>
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>sqladmin<span class="o">[</span>i18n<span class="o">]</span>
 </code></pre></div>
@@ -1239,7 +1239,7 @@ language switcher in the navigation:</p>
     <span class="n">engine</span><span class="p">,</span>
     <span class="n">i18n_config</span><span class="o">=</span><span class="n">I18nConfig</span><span class="p">(</span>
         <span class="n">default_locale</span><span class="o">=</span><span class="s2">&quot;en&quot;</span><span class="p">,</span>
-        <span class="n">language_switcher</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;en&quot;</span><span class="p">,</span> <span class="s2">&quot;az&quot;</span><span class="p">,</span> <span class="s2">&quot;de&quot;</span><span class="p">,</span> <span class="s2">&quot;ru&quot;</span><span class="p">,</span> <span class="s2">&quot;tr&quot;</span><span class="p">,</span> <span class="s2">&quot;ja&quot;</span><span class="p">],</span>
+        <span class="n">language_switcher</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;en&quot;</span><span class="p">,</span> <span class="s2">&quot;az&quot;</span><span class="p">,</span> <span class="s2">&quot;de&quot;</span><span class="p">,</span> <span class="s2">&quot;ru&quot;</span><span class="p">,</span> <span class="s2">&quot;tr&quot;</span><span class="p">,</span> <span class="s2">&quot;ja&quot;</span><span class="p">,</span> <span class="s2">&quot;fr&quot;</span><span class="p">],</span>
     <span class="p">),</span>
 <span class="p">)</span>
 </code></pre></div>
@@ -1319,17 +1319,17 @@ the repository root:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># 1. Refresh the .pot template and sync every existing catalog</span>
 make<span class="w"> </span>i18n-extract
 
-<span class="c1"># 2. Create a catalog for the new locale, e.g. French</span>
-make<span class="w"> </span>i18n-init<span class="w"> </span><span class="nv">LOCALE</span><span class="o">=</span>fr
+<span class="c1"># 2. Create a catalog for the new locale, e.g. Spanish</span>
+make<span class="w"> </span>i18n-init<span class="w"> </span><span class="nv">LOCALE</span><span class="o">=</span>es
 
 <span class="c1"># 3. Translate the messages in</span>
-<span class="c1">#    sqladmin/translations/fr/LC_MESSAGES/admin.po</span>
+<span class="c1">#    sqladmin/translations/es/LC_MESSAGES/admin.po</span>
 <span class="c1">#    then remove the `#, fuzzy` line from its header</span>
 
 <span class="c1"># 4. Compile every .po into the binary .mo files loaded at runtime</span>
 make<span class="w"> </span>i18n-compile
 </code></pre></div>
-<p><code>make i18n-init</code> creates the <code>fr/LC_MESSAGES/</code> directory for you, so nothing
+<p><code>make i18n-init</code> creates the <code>es/LC_MESSAGES/</code> directory for you, so nothing
 needs to be created by hand. Finally, add the locale code to
 <code>SUPPORTED_LOCALES</code> in <code>sqladmin/i18n.py</code> and commit both the <code>.po</code> (source)
 and <code>.mo</code> (compiled) files.</p>

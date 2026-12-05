@@ -1215,6 +1215,17 @@ model converter (<code>FileField</code>). <strong>List/detail download and previ
 </ul>
 <p>Preview and download routes require the same permissions as the details view
 (<code>can_view_details</code>, <code>is_accessible</code>, and optional <code>check_can_view_details</code>).</p>
+<p>If you are using a <code>FileField</code> for a nullable string column, you need to explicitly handle
+<code>&lt;field_name&gt;_checkbox</code> in <code>on_model_change</code> by setting the column to <code>None</code> when checked.
+The checkbox isn't included in <code>data</code>, so read it from the request form. For example, for 
+an <code>image</code> column:</p>
+<div class="highlight"><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_change</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">is_created</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+    <span class="n">form</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request</span><span class="o">.</span><span class="n">form</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;image_checkbox&quot;</span><span class="p">):</span>
+        <span class="n">data</span><span class="p">[</span><span class="s2">&quot;image&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</code></pre></div>
+<p>Otherwise, checking <code>upload.filename</code> alone means there is no reliable way to differentiate
+between an untouched input and a cleared input.</p>
 <h2 id="cdn-or-remote-urls">CDN or remote URLs</h2>
 <p>Store a URL string in the database and use <strong><code>CDNURLField</code></strong> for the form plus the same
 display formatter:</p>

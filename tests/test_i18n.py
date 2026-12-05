@@ -33,7 +33,7 @@ from tests.common import sync_engine as engine
 Base = declarative_base()  # type: ignore
 session_maker = sessionmaker(bind=engine)
 
-SWITCHER = ["en", "az", "de", "ru", "tr", "ja"]
+SWITCHER = ["en", "az", "de", "ru", "tr", "ja", "fr"]
 
 
 class User(Base):
@@ -207,7 +207,8 @@ def test_format_date_and_time_run() -> None:
         ("de-DE,de;q=0.9,en;q=0.8", "de"),
         ("az-AZ,az;q=0.9", "az"),
         ("ru", "ru"),
-        ("fr-FR,fr;q=0.9", None),
+        ("fr-FR,fr;q=0.9", "fr"),
+        ("xx-XX,xx;q=0.9", None),
         ("", None),
     ],
 )
@@ -298,7 +299,7 @@ def test_default_locale_used_when_header_does_not_match() -> None:
     with TestClient(app) as c:
         response = c.get(
             "/admin/user/list",
-            headers={"accept-language": "fr-FR,fr;q=0.9"},
+            headers={"accept-language": "xx-XX,xx;q=0.9"},
         )
 
     assert "Поиск" in response.text
@@ -327,7 +328,7 @@ def test_language_cookie_is_persisted_with_max_age(client: TestClient) -> None:
 
 
 def test_unsupported_query_locale_ignored(client: TestClient) -> None:
-    response = client.get("/admin/user/list?lang=fr")
+    response = client.get("/admin/user/list?lang=xx")
 
     assert response.status_code == 200
     assert response.cookies.get("language") is None
@@ -368,6 +369,7 @@ def test_switcher_absent_without_i18n_config() -> None:
         ("ru", "Export", "Экспорт"),
         ("tr", "Actions", "İşlemler"),
         ("ja", "Actions", "操作"),
+        ("fr", "Export", "Exporter"),
     ],
 )
 def test_expanded_ui_strings_translate(locale: str, source: str, expected: str) -> None:
@@ -381,7 +383,7 @@ def test_every_locale_covers_the_full_catalog() -> None:
     reference = [msgid for msgid in translations["az"]._catalog if msgid]  # type: ignore[attr-defined]
     assert len(reference) >= 40
 
-    for locale in ("de", "ru", "tr", "ja"):
+    for locale in ("de", "ru", "tr", "ja", "fr"):
         catalog = translations[locale]._catalog  # type: ignore[attr-defined]
         missing = [msgid for msgid in reference if not catalog.get(msgid)]
         assert not missing, f"{locale} is missing translations for: {missing}"

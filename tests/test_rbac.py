@@ -4,6 +4,7 @@ from typing import Any
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import Boolean, Column, Integer, String
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session, declarative_base, relationship, sessionmaker
 from starlette.applications import Starlette
@@ -715,6 +716,35 @@ def test_can_grant_is_asked_only_about_new_grants() -> None:
 
     assert asked == [("article", "create")]
     assert _grants_of(group_id) == {("article", "list"), ("article", "create")}
+
+
+def test_grants_are_loaded_before_on_model_change() -> None:
+    """With a sync engine the hook runs on the event loop, so reading the
+    grants there must not lazy-load them."""
+
+    unloaded: list[bool] = []
+
+    class CheckingGroupAdmin(MyGroupAdmin):
+        async def on_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            unloaded.append(self.accesses_attr in sa_inspect(model).unloaded)
+            await super().on_model_change(data, model, is_created, request)
+
+    make_user(is_superuser=True)
+    group_id = _group_with(("article", "list"))
+
+    with TestClient(build_app(ArticleAdmin, CheckingGroupAdmin)) as c:
+        response = c.post(
+            f"/admin/group/edit/{group_id}",
+            data={"name": "editors", "permissions": ["article:create"]},
+            headers=as_user(1),
+            follow_redirects=False,
+        )
+
+    assert response.status_code == 302
+    assert unloaded == [False]
+    assert _grants_of(group_id) == {("article", "create")}
 
 
 def test_group_editor_may_change_what_they_hold(client: TestClient) -> None:

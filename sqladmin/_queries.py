@@ -151,6 +151,9 @@ class Query:
     def _update_sync(self, pk: Any, data: dict[str, Any], request: Request) -> Any:
         stmt = self.model_view._stmt_by_identifier(pk)
 
+        for relation in self.model_view._form_relations:
+            stmt = stmt.options(selectinload(relation))
+
         with self.model_view.session_maker(expire_on_commit=False) as session:
             obj = session.execute(stmt).scalars().first()
             anyio.from_thread.run(

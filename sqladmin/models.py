@@ -947,7 +947,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
                 result = await session.execute(stmt)
                 return result.all()
         else:
-            return self._run_arbitrary_query_sync(stmt)
+            return await anyio.to_thread.run_sync(self._run_arbitrary_query_sync, stmt)
 
     def _run_query_sync(self, stmt: ClauseElement) -> Any:
         with self.session_maker(expire_on_commit=False) as session:

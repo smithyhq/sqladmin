@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import RelationshipProperty
 from starlette.datastructures import MultiDict
 
-from sqladmin._types import MODEL_PROPERTY, SESSION_MAKER
+from sqladmin._types import MODEL_PROPERTY, SESSION_MAKER, StrEnum
 
 T = TypeVar("T")
 
@@ -374,7 +374,7 @@ def _object_identifier_parts(id_string: str, model: type) -> tuple[str, ...]:
     return tuple(v.replace(r"\;", ";").replace(r"\\", "\\") for v in values)
 
 
-def coerce_column_value(column: Column, value: Any) -> Any:
+def coerce_column_value(column: Column, value: Any, enum_by_name: bool = False) -> Any:
     """Coerce a value (typically from CSV import) to a column's Python type."""
     if not isinstance(value, str):
         return value
@@ -382,14 +382,24 @@ def coerce_column_value(column: Column, value: Any) -> Any:
     type_ = get_column_python_type(column)
     if inspect.isclass(type_) and issubclass(type_, (dict, list)):
         return _coerce_json(column, value, type_)
-    return _coerce_scalar(type_, value)
+    return _coerce_scalar(type_, value, enum_by_name=enum_by_name)
 
 
-def _coerce_scalar(type_: type, value: str) -> Any:
+def _coerce_scalar(type_: type, value: str, enum_by_name: bool = False) -> Any:
     if inspect.isclass(type_) and issubclass(type_, (date, datetime, time)):
         return type_.fromisoformat(value)
     if inspect.isclass(type_) and issubclass(type_, bool):
         return _coerce_bool(value)
+    if (
+        enum_by_name
+        and inspect.isclass(type_)
+        and issubclass(type_, enum.Enum)
+        and not issubclass(type_, StrEnum)
+    ):
+        try:
+            return type_[value]  # export writes the member name
+        except KeyError:
+            pass
     try:
         return type_(value)  # type: ignore[call-arg]
     except decimal.InvalidOperation as exc:
@@ -553,7 +563,9 @@ def merge_import_row_data(
             continue
 
         try:
-            merged[column_name] = coerce_column_value(column, raw_value)
+            merged[column_name] = coerce_column_value(
+                column, raw_value, enum_by_name=True
+            )
         except (TypeError, ValueError) as exc:
             message = f"Invalid value {raw_value!r} for column {column_name}"
             detail = str(exc)

@@ -305,8 +305,9 @@ The options available are:
 !!! tip
 
     You can show related model's attributes by using a string value. For example
-    "address.zip_code" will load the relationship but it will trigger extra queries for each
-    relationship loading.
+    "address.zip_code" shows the `zip_code` of each row's `address`. The relationships on
+    such a path are loaded with the rows (`selectinload`), on the list, details and export
+    pages, so they do not cost a query per row.
 
 ## Pagination options
 

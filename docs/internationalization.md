@@ -1,7 +1,7 @@
 SQLAdmin can translate its interface into multiple languages using
 [Babel](https://babel.pocoo.org/). Compiled catalogs for Azerbaijani (`az`),
-German (`de`), English (`en`), Russian (`ru`), Turkish (`tr`) and Japanese (`ja`)
-ship with the package.
+German (`de`), English (`en`), French (`fr`), Russian (`ru`), Turkish (`tr`) and
+Japanese (`ja`) ship with the package.
 
 Translation is optional. Install the extra to enable it:
 
@@ -25,7 +25,7 @@ language switcher in the navigation:
         engine,
         i18n_config=I18nConfig(
             default_locale="en",
-            language_switcher=["en", "az", "de", "ru", "tr", "ja"],
+            language_switcher=["en", "az", "de", "ru", "tr", "ja", "fr"],
         ),
     )
     ```
@@ -121,18 +121,18 @@ the repository root:
 # 1. Refresh the .pot template and sync every existing catalog
 make i18n-extract
 
-# 2. Create a catalog for the new locale, e.g. French
-make i18n-init LOCALE=fr
+# 2. Create a catalog for the new locale, e.g. Spanish
+make i18n-init LOCALE=es
 
 # 3. Translate the messages in
-#    sqladmin/translations/fr/LC_MESSAGES/admin.po
+#    sqladmin/translations/es/LC_MESSAGES/admin.po
 #    then remove the `#, fuzzy` line from its header
 
 # 4. Compile every .po into the binary .mo files loaded at runtime
 make i18n-compile
 ```
 
-`make i18n-init` creates the `fr/LC_MESSAGES/` directory for you, so nothing
+`make i18n-init` creates the `es/LC_MESSAGES/` directory for you, so nothing
 needs to be created by hand. Finally, add the locale code to
 `SUPPORTED_LOCALES` in `sqladmin/i18n.py` and commit both the `.po` (source)
 and `.mo` (compiled) files.

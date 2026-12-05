@@ -10,9 +10,11 @@ import pytest
 from fastapi_storages import FileSystemStorage, StorageFile
 from fastapi_storages.integrations.sqlalchemy import FileType, ImageType
 from PIL import Image, UnidentifiedImageError
-from sqlalchemy import Column, Integer, select
+from sqlalchemy import Column, Integer, String, select
 from sqlalchemy.orm import declarative_base, sessionmaker
 from starlette.applications import Starlette
+from starlette.datastructures import UploadFile
+from starlette.requests import Request
 from starlette.testclient import TestClient
 from wtforms.validators import ValidationError
 
@@ -100,6 +102,13 @@ def opened_files(monkeypatch: pytest.MonkeyPatch) -> list[BinaryIO]:
     return handles
 
 
+class Photo(Base):
+    __tablename__ = "photos"
+
+    id = Column(Integer, primary_key=True)
+    path = Column(String, nullable=True)
+
+
 class UserAdmin(ModelView, model=User):
     form_overrides = {User.file: FileField, User.optional_file: FileField}
 
@@ -113,8 +122,20 @@ class ReportAdmin(ModelView, model=Report):
     save_as = True
 
 
+class PhotoAdmin(ModelView, model=Photo):
+    form_overrides = {Photo.path: FileField}
+
+    async def on_model_change(
+        self, data: dict, model: Any, is_created: bool, request: Request
+    ) -> None:
+        upload: UploadFile = data.pop("path")
+        if upload.filename:
+            data["path"] = f"photos/{upload.filename}"
+
+
 admin.add_view(UserAdmin)
 admin.add_view(DocumentAdmin)
+admin.add_view(PhotoAdmin)
 
 
 class ArchiveAdmin(ModelView, model=Archive):
@@ -386,7 +407,7 @@ def test_save_as_new_copy_stays_in_the_upload_to_directory(
 
     with session_maker() as s:
         original, new = s.scalars(select(Report).order_by(Report.id)).all()
-    assert original.file.name == "docs/file.txt"
+    assert Path(original.file.name) == Path("docs/file.txt")
     # The column adds `docs/` again on write: the copy is not under docs/docs/,
     # and takes a name no file had before.
     assert Path(new.file.name).parent == Path("docs")
@@ -624,3 +645,32 @@ def test_save_as_new_document_asks_for_a_new_upload(
     assert record.exc_info is None
     with session_maker() as s:
         assert [document.id for document in s.scalars(select(Document))] == [1]
+
+
+@pytest.mark.parametrize("path", ["photos/old.png", None])
+def test_update_keeps_a_string_column_when_the_file_input_is_empty(
+    client: TestClient,
+    path: str | None,
+) -> None:
+    with session_maker() as s:
+        s.add(Photo(id=1, path=path))
+        s.commit()
+
+    # httpx drops a file part with an empty filename, which is what a browser
+    # sends for a file input left empty, so the body is built by hand.
+    body = (
+        b"--x\r\n"
+        b'Content-Disposition: form-data; name="path"; filename=""\r\n'
+        b"Content-Type: application/octet-stream\r\n\r\n\r\n"
+        b"--x--\r\n"
+    )
+    response = client.post(
+        "/admin/photo/edit/1",
+        content=body,
+        headers={"Content-Type": "multipart/form-data; boundary=x"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    with session_maker() as s:
+        assert s.get(Photo, 1).path == path

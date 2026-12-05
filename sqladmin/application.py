@@ -1209,16 +1209,17 @@ class Admin(BaseAdminView):
             should_clear = form.get(key + "_checkbox")
             empty_upload = len(await value.read(1)) != 1
             await value.seek(0)
+            stored: Any = getattr(obj, key, None)
             if should_clear:
                 form_data.append((key, UploadFile(io.BytesIO(b""))))
-            elif empty_upload and obj and getattr(obj, key):
+            elif empty_upload and hasattr(stored, "open"):
                 # Stands in for the stored file so the form validates. It is
                 # opened only when a validator uses it, and `edit()` decides
-                # what to write.
-                f = getattr(obj, key)
+                # what to write. Other values, e.g. a path, go to the view as
+                # an empty upload.
                 stand_in = UploadFile(
-                    _StoredFileReader(f),  # type: ignore[arg-type]
-                    filename=f.name,
+                    _StoredFileReader(stored),  # type: ignore[arg-type]
+                    filename=stored.name,
                 )
                 form_data.append((key, stand_in))
                 stored_files.append(key)

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import csv
+import decimal
 import enum
 import inspect
+import io
 import json
 import os
 import re
@@ -10,6 +12,8 @@ import unicodedata
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal, InvalidOperation
+from itertools import zip_longest
 from pathlib import Path
 from typing import (
     Any,
@@ -20,11 +24,12 @@ from typing import (
 
 from sqlalchemy import Column
 from sqlalchemy import inspect as sa_inspect
+from sqlalchemy import types as sa_types
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import RelationshipProperty
 from starlette.datastructures import MultiDict
 
-from sqladmin._types import MODEL_PROPERTY, SESSION_MAKER
+from sqladmin._types import MODEL_PROPERTY, SESSION_MAKER, StrEnum
 
 T = TypeVar("T")
 
@@ -254,21 +259,34 @@ def stream_to_csv(
     return callback(writer)  # type: ignore
 
 
+class CsvRow(MultiDict):
+    """A parsed CSV record with the first physical line it starts on."""
+
+    def __init__(self, line: int) -> None:
+        super().__init__()
+        self.line = line
+
+
 def parse_csv(
     csv_content: bytes, columns: list[str], delimiter: str = ","
 ) -> list[MultiDict]:
     if csv_content[:3] == b"\xef\xbb\xbf":
         csv_content = csv_content[3:]
     try:
-        _csv_content = csv_content.decode("utf-8").splitlines()
+        _csv_content = csv_content.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise ValueError("CSV file must be UTF-8 encoded.") from exc
 
-    reader = csv.DictReader(_csv_content, delimiter=delimiter)
-    if not reader.fieldnames:
+    reader = csv.reader(io.StringIO(_csv_content, newline=""), delimiter=delimiter)
+    fieldnames: list[str] = []
+    for header in reader:
+        if header:
+            fieldnames = header
+            break
+    if not fieldnames:
         raise ValueError("CSV file is missing a header row.")
 
-    missing_columns = [column for column in columns if column not in reader.fieldnames]
+    missing_columns = [column for column in columns if column not in fieldnames]
     if missing_columns:
         raise ValueError(
             "CSV file is missing required column(s): "
@@ -276,11 +294,19 @@ def parse_csv(
             + "."
         )
 
-    result = []
-    for row in reader:
-        md = MultiDict()
-        for column, value in row.items():
-            if column not in columns:
+    result: list[MultiDict] = []
+    while True:
+        # line_num is the last physical line consumed, so +1 is the first
+        # line of the next record (csv.reader reads lazily).
+        line = reader.line_num + 1
+        values = next(reader, None)
+        if values is None:
+            break
+        if not values:
+            continue  # blank line
+        md = CsvRow(line=line)
+        for column, value in zip_longest(fieldnames, values):
+            if column is None or column not in columns:
                 continue
             md.append(column, value)
         result.append(md)
@@ -348,17 +374,110 @@ def _object_identifier_parts(id_string: str, model: type) -> tuple[str, ...]:
     return tuple(v.replace(r"\;", ";").replace(r"\\", "\\") for v in values)
 
 
-def coerce_column_value(column: Column, value: Any) -> Any:
+def coerce_column_value(column: Column, value: Any, enum_by_name: bool = False) -> Any:
     """Coerce a value (typically from CSV import) to a column's Python type."""
     if not isinstance(value, str):
         return value
 
     type_ = get_column_python_type(column)
+    if inspect.isclass(type_) and issubclass(type_, (dict, list)):
+        return _coerce_json(column, value, type_)
+    return _coerce_scalar(type_, value, enum_by_name=enum_by_name)
+
+
+def _coerce_scalar(type_: type, value: str, enum_by_name: bool = False) -> Any:
     if inspect.isclass(type_) and issubclass(type_, (date, datetime, time)):
         return type_.fromisoformat(value)
     if inspect.isclass(type_) and issubclass(type_, bool):
         return _coerce_bool(value)
-    return type_(value)  # type: ignore[call-arg]
+    if (
+        enum_by_name
+        and inspect.isclass(type_)
+        and issubclass(type_, enum.Enum)
+        and not issubclass(type_, StrEnum)
+    ):
+        try:
+            return type_[value]  # export writes the member name
+        except KeyError:
+            pass
+    try:
+        return type_(value)  # type: ignore[call-arg]
+    except decimal.InvalidOperation as exc:
+        # Decimal raises InvalidOperation, which is not a ValueError. Its
+        # message adds nothing, so the caller reports the bare value.
+        raise ValueError() from exc
+
+
+def _coerce_json(column: Column, value: str, type_: type) -> Any:
+    # JSON columns report `dict` but may hold any JSON value, while ARRAY
+    # columns report `list` and must receive a JSON array of their item type.
+    item_type = None
+    dimensions = 1
+    parse_float: Callable[[str], Any] = float
+    if issubclass(type_, list) and isinstance(column.type, sa_types.ARRAY):
+        item_type = _get_python_type(column.type.item_type)
+        dimensions = column.type.dimensions or 1
+        if issubclass(item_type, Decimal):
+            # Parse JSON numbers as Decimal so ARRAY(Numeric) keeps precision.
+            parse_float = Decimal
+    try:
+        parsed = json.loads(
+            value, parse_float=parse_float, parse_constant=_reject_json_constant
+        )
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON: {exc.msg}.") from exc
+    if issubclass(type_, list):
+        if not isinstance(parsed, list):
+            raise ValueError("Expected a JSON array.")
+        if item_type is not None:
+            return _coerce_array_items(parsed, item_type, dimensions)
+    return parsed
+
+
+def _reject_json_constant(constant: str) -> Any:
+    # PostgreSQL json/jsonb reject NaN and Infinity, which json.loads allows.
+    raise ValueError(f"Invalid JSON: {constant} is not allowed.")
+
+
+def _coerce_array_items(items: list, item_type: type, dimensions: int) -> list:
+    if dimensions > 1:
+        if not all(isinstance(item, list) for item in items):
+            raise ValueError(f"Expected a {dimensions}-dimensional JSON array.")
+        return [_coerce_array_items(item, item_type, dimensions - 1) for item in items]
+    return [_coerce_array_item(item, item_type) for item in items]
+
+
+def _coerce_array_item(item: Any, item_type: type) -> Any:
+    if issubclass(item_type, bool):
+        valid = isinstance(item, bool)
+    elif issubclass(item_type, int):
+        valid = isinstance(item, int) and not isinstance(item, bool)
+    elif issubclass(item_type, Decimal):
+        if isinstance(item, str):
+            return _coerce_decimal_item(item)
+        valid = isinstance(item, (int, Decimal)) and not isinstance(item, bool)
+    elif issubclass(item_type, float):
+        valid = isinstance(item, (int, float)) and not isinstance(item, bool)
+    elif isinstance(item, str):
+        # Types with no JSON equivalent (str, dates, UUIDs, enums) are written
+        # as strings and coerced like a plain CSV cell.
+        return _coerce_scalar(item_type, item)
+    else:
+        valid = False
+    if not valid:
+        raise ValueError(f"Invalid {item_type.__name__} array item {item!r}.")
+    return item
+
+
+def _coerce_decimal_item(item: str) -> Decimal:
+    # Decimal raises InvalidOperation, not ValueError, and accepts NaN/Infinity.
+    try:
+        number = Decimal(item)
+    except InvalidOperation:
+        number = None
+    if number is None or not number.is_finite():
+        raise ValueError(f"Invalid Decimal array item {item!r}.")
+    return number
 
 
 def _coerce_bool(value: str) -> bool:
@@ -386,12 +505,22 @@ def build_import_form_row(
     row: MultiDict,
     merged: dict[str, Any],
     import_columns: list[str],
+    model: Any,
 ) -> MultiDict:
+    mapper = sa_inspect(model)
     form_row = MultiDict()
     for column_name in import_columns:
         if column_name in merged:
             value = merged[column_name]
-            if isinstance(value, (list, tuple)):
+            column = mapper.columns.get(column_name)
+            if column is not None and isinstance(column.type, sa_types.JSON):
+                # JSONField parses its single form value with json.loads, so
+                # send JSON rather than str() of the parsed value.
+                if value is not None:
+                    form_row[column_name] = json.dumps(value)
+                else:
+                    form_row[column_name] = ""
+            elif isinstance(value, (list, tuple)):
                 # A multi-select field reads one form value per selected item,
                 # so re-emit each item separately: str()-ing the list would
                 # hand the next validation pass the literal string "['1']".
@@ -434,10 +563,14 @@ def merge_import_row_data(
             continue
 
         try:
-            merged[column_name] = coerce_column_value(column, raw_value)
-        except (TypeError, ValueError):
+            merged[column_name] = coerce_column_value(
+                column, raw_value, enum_by_name=True
+            )
+        except (TypeError, ValueError) as exc:
+            message = f"Invalid value {raw_value!r} for column {column_name}"
+            detail = str(exc)
             errors.setdefault(column_name, []).append(
-                f"Invalid value {raw_value!r} for column {column_name}."
+                f"{message}: {detail}" if detail else f"{message}."
             )
 
     return merged, errors
@@ -462,12 +595,16 @@ def get_direction(prop: MODEL_PROPERTY) -> str:
 
 
 def get_column_python_type(column: Column) -> type:
+    return _get_python_type(column.type)
+
+
+def _get_python_type(sa_type: Any) -> type:
     try:
-        python_type = column.type.python_type
+        python_type = sa_type.python_type
     except NotImplementedError:
-        if hasattr(column.type, "impl"):
+        if hasattr(sa_type, "impl"):
             try:
-                python_type = column.type.impl.python_type
+                python_type = sa_type.impl.python_type
             except NotImplementedError:
                 return str
         else:
@@ -544,9 +681,7 @@ def is_async_session_maker(session_maker: SESSION_MAKER) -> bool:
 def default_encoder(obj: Any) -> Any:
     if hasattr(obj, "isoformat"):  # datetime-like
         return obj.isoformat()
-    from decimal import Decimal
-
-    if isinstance(obj, Decimal):
+    if isinstance(obj, decimal.Decimal):
         return float(obj)
 
     try:

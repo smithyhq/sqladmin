@@ -1,7 +1,7 @@
 import enum
 import json
 import re
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Any
 
 import pytest
@@ -17,6 +17,7 @@ from sqlalchemy import (
     Integer,
     Select,
     String,
+    event,
     func,
     select,
 )
@@ -199,7 +200,7 @@ async def prepare_database() -> AsyncGenerator[None, None]:
 
 
 @pytest.fixture
-async def client(prepare_database: Any) -> AsyncGenerator[AsyncClient, None]:
+async def client() -> AsyncGenerator[AsyncClient, None]:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         yield client
@@ -1300,6 +1301,75 @@ async def test_export_json_utf8(client: AsyncClient) -> None:
     )
 
 
+async def _statements_during(func: Callable[[], Awaitable[object]]) -> list[str]:
+    statements: list[str] = []
+
+    def record(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        statements.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        await func()
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+    return statements
+
+
+async def _add_addresses(count: int) -> None:
+    async with session_maker() as session:
+        for _ in range(count):
+            user = User(name="John Doe", profile=Profile())
+            session.add(user)
+            await session.flush()
+            session.add(Address(user_id=user.id))
+        await session.commit()
+
+
+async def test_dotted_list_column_is_loaded_with_the_rows(client: AsyncClient) -> None:
+    # AddressAdmin lists "user.profile.id": the profiles must be loaded with
+    # the page, not once per row.
+    async def list_page() -> None:
+        (await client.get("/admin/address/list")).raise_for_status()
+
+    async def export_csv() -> None:
+        (await client.get("/admin/address/export/csv")).raise_for_status()
+
+    await _add_addresses(1)
+    response = await client.get("/admin/address/export/csv")
+    assert response.text == "id,user_id,user,user.profile.id\r\n1,1,User 1,1\r\n"
+    list_statements = len(await _statements_during(list_page))
+    export_statements = len(await _statements_during(export_csv))
+
+    await _add_addresses(2)
+    assert len(await _statements_during(list_page)) == list_statements
+    assert len(await _statements_during(export_csv)) == export_statements
+
+
+async def test_dotted_export_column_is_loaded_with_the_rows() -> None:
+    # column_export_list, not column_list, decides what the export loads
+    class AddressExportAdmin(ModelView, model=Address):
+        column_list = ["id"]
+        column_export_list = ["id", "user.profile.id"]
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(AddressExportAdmin)
+
+    transport = ASGITransport(app=local_app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+
+        async def export_csv() -> None:
+            (await client.get("/admin/address/export/csv")).raise_for_status()
+
+        await _add_addresses(1)
+        response = await client.get("/admin/address/export/csv")
+        assert response.text == "id,user.profile.id\r\n1,1\r\n"
+        statements = len(await _statements_during(export_csv))
+
+        await _add_addresses(2)
+        assert len(await _statements_during(export_csv)) == statements
+
+
 async def test_export_bad_type_is_404(client: AsyncClient) -> None:
     response = await client.get("/admin/user/export/bad_type")
     assert response.status_code == 404
@@ -1803,6 +1873,26 @@ async def test_import_csv_continue_on_error_modes(client: AsyncClient) -> None:
         users_after_continue = list(result.scalars())
     assert len(users_after_continue) == 1
     assert users_after_continue[0].name == "GOOD"
+
+
+async def test_import_csv_reports_line_after_multiline_cell(
+    client: AsyncClient,
+) -> None:
+    response = await client.post(
+        "/admin/user/import",
+        data={"continue_on_error": "1"},
+        files={
+            "csvfile": (
+                "user.csv",
+                b'name,status\r\n"A\nB\r\nC",ACTIVE\r\n\r\nBAD,NOT_A_STATUS\r\n',
+                "text/csv",
+            )
+        },
+    )
+    result = _parse_ndjson_events(response.text)[-1]
+
+    assert result["skipped"] == 1
+    assert [row["line"] for row in result["missed_rows"]] == [6]
 
 
 async def test_import_csv_missed_rows_cap(client: AsyncClient) -> None:

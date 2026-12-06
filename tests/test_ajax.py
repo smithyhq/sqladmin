@@ -975,6 +975,33 @@ async def test_fields_not_str_in_ajax() -> None:
     assert MissedFieldAdmin()._form_ajax_refs["team"]._cached_fields == [MissedField.id]
 
 
+async def test_query_options_are_applied_to_lookup_queries(monkeypatch) -> None:
+    class AddressAdmin(ModelView, model=Address):
+        form_ajax_refs = {
+            "user": {
+                "fields": (User.name,),
+                "options": [selectinload(User.addresses)],
+            }
+        }
+
+    view = AddressAdmin()
+    loader = view._form_ajax_refs["user"]
+    statements = []
+
+    async def run_query(stmt):
+        statements.append(stmt)
+        return []
+
+    monkeypatch.setattr(view, "_run_query", run_query)
+    request = Request({"type": "http"})
+
+    await loader.get_list(request, "user")
+    await loader.format_by_pk("1")
+
+    assert len(statements) == 2
+    assert all(len(stmt._with_options) == 1 for stmt in statements)
+
+
 async def test_format_by_pk_with_empty_pk_in_ajax() -> None:
     class MissedFieldAdmin(ModelView, model=MissedField):
         form_ajax_refs = {

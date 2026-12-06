@@ -424,7 +424,7 @@ excluded by `form_excluded_columns`. Unknown names are ignored, duplicate names
 render a field once, and empty rules preserve the existing default ordering,
 determined by `form_columns` when configured, otherwise by the model's default
 field order. If none of the configured rules match an eligible field, an
-`ImproperlyConfigured` error is raised.
+`ImproperlyConfigured` error is raised when the view is initialized.
 
 !!! example
 

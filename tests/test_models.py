@@ -568,11 +568,8 @@ async def test_form_rules_with_no_eligible_fields_raise() -> None:
     class UserAdmin(ModelView, model=User):
         form_create_rules = ["missing"]
 
-    model_view = UserAdmin()
-    model_view.session_maker = session_maker
-
     with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
-        await model_view.scaffold_form(model_view._form_create_rules)
+        UserAdmin()
 
 
 async def test_form_rules_outside_form_columns_raise() -> None:
@@ -580,22 +577,35 @@ async def test_form_rules_outside_form_columns_raise() -> None:
         form_columns = ["name"]
         form_create_rules = ["id"]
 
-    model_view = UserAdmin()
-    model_view.session_maker = session_maker
-
     with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
-        await model_view.scaffold_form(model_view._form_create_rules)
+        UserAdmin()
 
 
 async def test_form_rules_reject_attribute_from_another_model() -> None:
     class UserAdmin(ModelView, model=User):
         form_create_rules = [Address.user_id]
 
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        UserAdmin()
+
+
+async def test_form_edit_rules_with_no_eligible_fields_raise() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_edit_rules = ["missing"]
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        UserAdmin()
+
+
+async def test_scaffold_form_rejects_invalid_direct_rules() -> None:
+    class UserAdmin(ModelView, model=User):
+        pass
+
     model_view = UserAdmin()
     model_view.session_maker = session_maker
 
     with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
-        await model_view.scaffold_form(model_view._form_create_rules)
+        await model_view.scaffold_form(["missing"])
 
 
 async def test_form_rules_keep_wtforms_reserved_names() -> None:

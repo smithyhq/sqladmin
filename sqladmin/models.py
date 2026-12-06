@@ -776,7 +776,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
     Fields must also be part of the form columns, i.e. included in
     `form_columns` if set and not excluded by `form_excluded_columns`. Unknown
     names are ignored and duplicates do not render the field twice. If none of
-    the rules match an eligible field, `ImproperlyConfigured` is raised.
+    the rules match an eligible field, `ImproperlyConfigured` is raised when
+    the view is initialized.
 
     If set, this takes precedence over `form_create_rules` and
     `form_edit_rules`. If not set, those lists are used instead.
@@ -799,7 +800,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
     Fields must also be part of the form columns, i.e. included in
     `form_columns` if set and not excluded by `form_excluded_columns`. Unknown
     names are ignored and duplicates do not render the field twice. If none of
-    the rules match an eligible field, `ImproperlyConfigured` is raised.
+    the rules match an eligible field, `ImproperlyConfigured` is raised when
+    the view is initialized.
     Ignored when `form_rules` is set.
     """
 
@@ -811,7 +813,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
     Fields must also be part of the form columns, i.e. included in
     `form_columns` if set and not excluded by `form_excluded_columns`. Unknown
     names are ignored and duplicates do not render the field twice. If none of
-    the rules match an eligible field, `ImproperlyConfigured` is raised.
+    the rules match an eligible field, `ImproperlyConfigured` is raised when
+    the view is initialized.
     Ignored when `form_rules` is set.
     """
 
@@ -948,6 +951,11 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         self._ajax_relation_names: set[str] = set(self._form_ajax_refs.keys())
 
         self._refresh_form_rules_cache()
+
+        if self.form is None:
+            self._resolve_form_rules(self._form_create_rules)
+            if self._form_edit_rules is not self._form_create_rules:
+                self._resolve_form_rules(self._form_edit_rules)
 
         self._custom_actions_in_list: dict[str, str] = {}
         self._custom_actions_in_detail: dict[str, str] = {}
@@ -1665,19 +1673,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         if self.form is not None:
             return self.form
 
-        only = self._form_prop_names
-        if rules:
-            eligible = set(self._form_prop_names)
-            normalized = (self._get_prop_name(rule) for rule in rules)
-            only = [name for name in dict.fromkeys(normalized) if name in eligible]
-
-            if not only:
-                raise ImproperlyConfigured(
-                    f"{type(self).__name__} form rules do not match any eligible "
-                    f"form field. Configured rules: {list(rules)}. "
-                    f"Eligible fields: {self._form_prop_names}."
-                )
-
+        only = self._resolve_form_rules(rules)
         self._ajax_relation_names = set(self._form_ajax_refs.keys())
 
         form = await get_model_form(
@@ -1961,3 +1957,22 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         else:
             self._form_create_rules = self.form_create_rules
             self._form_edit_rules = self.form_edit_rules
+
+    def _resolve_form_rules(
+        self, rules: Sequence[MODEL_ATTR] | None
+    ) -> builtins.list[str]:
+        if not rules:
+            return self._form_prop_names
+
+        eligible = set(self._form_prop_names)
+        normalized = (self._get_prop_name(rule) for rule in rules)
+        only = [name for name in dict.fromkeys(normalized) if name in eligible]
+
+        if not only:
+            raise ImproperlyConfigured(
+                f"{type(self).__name__} form rules do not match any eligible "
+                f"form field. Configured rules: {list(rules)}. "
+                f"Eligible fields: {self._form_prop_names}."
+            )
+
+        return only

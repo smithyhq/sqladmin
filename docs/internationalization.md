@@ -145,6 +145,7 @@ and `.mo` (compiled) files.
 
 !!! note
 
-    Model field labels and WTForms validation messages are not covered by this
-    layer. Field labels come from your SQLAlchemy columns (use `column_labels`
-    to customise them), and WTForms ships its own validator translations.
+    Field labels come from your SQLAlchemy columns. Use `column_labels` to
+    customise them. Its values can be lazy strings, so the labels follow the
+    active locale. WTForms validation messages are not covered by this layer:
+    WTForms ships its own validator translations.

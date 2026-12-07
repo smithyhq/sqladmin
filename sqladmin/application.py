@@ -72,10 +72,12 @@ from sqladmin.helpers import (
 )
 from sqladmin.i18n import (
     BABEL_INSTALLED,
+    DEFAULT_LOCALE,
     I18nConfig,
     LocaleMiddleware,
     get_locale,
     get_locale_display_name,
+    get_text_direction,
     gettext,
     ngettext,
 )
@@ -258,6 +260,7 @@ class BaseAdmin:
         templates.env.globals["get_flashed_messages"] = get_flashed_messages
         templates.env.globals["Secret"] = Secret
         templates.env.globals["collect_form_media"] = collect_form_media
+        templates.env.globals["get_text_direction"] = get_text_direction
 
         templates.env.add_extension("jinja2.ext.i18n")
         if self.i18n_config is not None:
@@ -271,6 +274,7 @@ class BaseAdmin:
             # No i18n configured: keep templates that use ``_("...")`` working
             # by installing identity (null) translation callables.
             templates.env.globals["i18n_config"] = I18nConfig()
+            templates.env.globals["get_locale"] = lambda: DEFAULT_LOCALE
             templates.env.install_null_translations(newstyle=True)  # type: ignore[attr-defined]
 
         return templates

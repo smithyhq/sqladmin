@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ get_locale() | replace('_', '-') }}" dir="{{ get_text_direction(get_locale()) }}">
 
 <head>
   {% block head_meta %}

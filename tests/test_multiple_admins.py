@@ -1,8 +1,8 @@
 from collections.abc import Generator
 
 import pytest
-from sqlalchemy import Column, Integer, String, create_engine
-from sqlalchemy.orm import declarative_base
+from sqlalchemy import Column, ForeignKey, Integer, String, create_engine
+from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
@@ -240,3 +240,63 @@ def test_same_base_view_in_two_admins_renders_with_each_admins_templates() -> No
     assert second.views[0].templates is second.templates
     assert first.views[0]._admin_ref is first
     assert second.views[0]._admin_ref is second
+
+
+def test_same_view_with_ajax_refs_in_two_admins_uses_each_admins_url_and_engine(
+    tmp_path,
+) -> None:
+    ajax_base = declarative_base()
+
+    class Country(ajax_base):  # type: ignore[valid-type,misc]
+        __tablename__ = "ajax_countries"
+
+        id = Column(Integer, primary_key=True)
+        name = Column(String(32))
+
+        def __str__(self) -> str:
+            return str(self.name)
+
+    class City(ajax_base):  # type: ignore[valid-type,misc]
+        __tablename__ = "ajax_cities"
+
+        id = Column(Integer, primary_key=True)
+        name = Column(String(32))
+        country_id = Column(ForeignKey("ajax_countries.id"))
+        country = relationship(Country)
+
+    class CountryAdmin(ModelView, model=Country):
+        pass
+
+    class CityAdmin(ModelView, model=City):
+        form_ajax_refs = {"country": {"fields": ("name",)}}
+
+    first_engine = create_engine(f"sqlite:///{tmp_path / 'first.db'}")
+    second_engine = create_engine(f"sqlite:///{tmp_path / 'second.db'}")
+    for bind, country in ((first_engine, "Norway"), (second_engine, "Peru")):
+        ajax_base.metadata.create_all(bind)
+        with sessionmaker(bind)() as session:
+            session.add(Country(name=country))
+            session.commit()
+
+    app = Starlette()
+    first = Admin(app=app, engine=first_engine, base_url="/first")
+    second = Admin(app=app, engine=second_engine, base_url="/second", name="second")
+    for admin in (first, second):
+        admin.add_view(CountryAdmin)
+        admin.add_view(CityAdmin)
+
+    with TestClient(app) as client:
+        first_form = client.get("/first/city/create")
+        second_form = client.get("/second/city/create")
+        first_found = client.get("/first/city/ajax/lookup?name=country&term=o")
+        second_found = client.get("/second/city/ajax/lookup?name=country&term=e")
+        first_miss = client.get("/first/city/ajax/lookup?name=country&term=e")
+
+    assert 'data-url="http://testserver/first/city/ajax/lookup"' in first_form.text
+    assert 'data-url="http://testserver/second/city/ajax/lookup"' in second_form.text
+    assert [r["text"] for r in first_found.json()["results"]] == ["Norway"]
+    assert [r["text"] for r in second_found.json()["results"]] == ["Peru"]
+    assert first_miss.json()["results"] == []
+
+    first_engine.dispose()
+    second_engine.dispose()

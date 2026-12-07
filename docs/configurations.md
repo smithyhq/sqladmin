@@ -798,3 +798,8 @@ one. Mounting two Admins with the same name raises a `ValueError`.
 
 The same view class can be added to more than one `Admin`. Each `Admin` uses its own
 engine or session maker, templates and URLs for it.
+
+The `Admin` must be mounted on an app whose routes are reachable by name from the root
+router. If you mount a sub-application under a named `Mount` and put the `Admin` on it,
+`url_for` cannot find the admin routes; mount that sub-application without a name, or
+add the `Admin` to the root app. This is the same as before multiple Admins were supported.

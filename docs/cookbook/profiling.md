@@ -25,13 +25,14 @@ deployment — see [Security](#security).
 
 ## When the admin itself is slow
 
-SQLAdmin eager-loads (`selectinload`) every relationship you list directly in
-`column_list` or `column_details_list`, so adding `Post.user` to a list page costs one
-extra query, not one per row. A few things are not covered by that:
+SQLAdmin eager-loads (`selectinload`) every relationship you list in `column_list`,
+`column_details_list` or `column_export_list`, including each relationship on a dotted
+path such as `"user.company.name"`, so adding `Post.user` to a list page costs one extra
+query, not one per row. A few things are not covered by that:
 
-- **Dotted paths and properties.** `column_list = ["user.name"]`, or a `@property` that
-  walks relationships, lazy-loads per row. On a ten-row page these took 12 and 22 queries
-  respectively. Override `list_query` (or `details_query`) to load what they touch:
+- **Properties.** A `@property` that walks relationships lazy-loads per row. On a
+  ten-row page one took 22 queries. Override `list_query` (or `details_query`) to load
+  what it touches:
 
     ```python
     from sqlalchemy import select
@@ -39,7 +40,7 @@ extra query, not one per row. A few things are not covered by that:
 
 
     class PostAdmin(ModelView, model=Post):
-        column_list = [Post.id, "user.name", "author_company"]
+        column_list = [Post.id, "author_company"]
 
         def list_query(self, request):
             return select(Post).options(
@@ -47,7 +48,7 @@ extra query, not one per row. A few things are not covered by that:
             )
     ```
 
-    With that override, both columns together cost 4 queries.
+    With that override, the page costs 4 queries, however many rows it shows.
 
 - **To-many relationships in `column_list`.** They are eager-loaded in full. A user with
   500 posts renders all 500 into the list cell.

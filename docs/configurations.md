@@ -715,7 +715,13 @@ The available options for `action` are:
 - `add_in_list`: A boolean indicating if this action should be available in list page.
 - `add_in_detail`: A boolean indicating if this action should be available in detail page.
 - `confirmation_message`: A string message that if defined, will open a modal to ask for confirmation before calling the action method.
-- `method`: The HTTP method of the action: `"GET"` (default) or `"POST"`. Use `"POST"` for actions that change data, because a `GET` action can be triggered by a link on another site (CSRF). The selected PKs are passed in the `pks` query parameter for both methods.
+- `method`: The HTTP method of the action: `"GET"` (default) or `"POST"`. The selected PKs are passed in the `pks` query parameter for both methods.
+
+!!! warning
+
+    Use `"POST"` for actions that change data. A `GET` action can be triggered by a link on another site (CSRF).
+
+    This protection relies on the session cookie being `SameSite=Lax` or `Strict` (the Starlette `SessionMiddleware` default). SQLAdmin does not add a CSRF token, so it does not protect apps that use `SameSite=None` cookies or requests from sibling subdomains.
 
 Redirects from `POST` actions are sent as `303 See Other`, so the browser loads the target page with `GET`.
 

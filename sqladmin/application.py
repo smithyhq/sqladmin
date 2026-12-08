@@ -1380,7 +1380,7 @@ def action(
     include_in_schema: bool = True,
     add_in_detail: bool = True,
     add_in_list: bool = True,
-    method: Literal["GET", "POST"] = "GET",
+    method: Literal["GET", "POST", "get", "post"] = "GET",
 ) -> Callable[..., Any]:
     """Decorate a [`ModelView`][sqladmin.models.ModelView] function
     with this to:

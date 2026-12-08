@@ -166,7 +166,7 @@ class UserAdmin(ModelView, model=User):
     async def action_post_confirm(self, request: Request) -> Response:
         return await self._action_stub(request)  # pragma: no cover
 
-    @action(name="post_lowercase", method="post")  # type: ignore[arg-type]
+    @action(name="post_lowercase", method="post")
     async def action_post_lowercase(self, request: Request) -> Response:
         return await self._action_stub(request)  # pragma: no cover
 

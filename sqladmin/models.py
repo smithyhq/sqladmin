@@ -24,7 +24,7 @@ from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.orm import aliased, selectinload
 from sqlalchemy.orm.collections import InstrumentedList, InstrumentedSet
 from sqlalchemy.orm.exc import DetachedInstanceError
-from sqlalchemy.sql.elements import ClauseElement
+from sqlalchemy.sql.elements import ClauseElement, ColumnElement
 from sqlalchemy.sql.expression import Select, select
 from starlette import status
 from starlette.datastructures import URL
@@ -1749,9 +1749,36 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             stmt, model = self._join_relationship_paths(stmt, field, joined_paths)
             parts = field.split(".")
             field_attr = getattr(model, parts[-1])
-            expressions.append(cast(field_attr, String).ilike(f"%{term}%"))
+            expressions.append(self.search_expression(field_attr, term))
 
         return stmt.filter(or_(false(), *expressions))
+
+    def search_expression(self, field: Any, term: str) -> ColumnElement[bool]:
+        """Return the condition for a searched field to match the term.
+
+        Override it to change how the search matches each field, without
+        rewriting `search_query`. It applies to the search of the list page.
+        It also applies to the `form_ajax_refs` searches of this view, on the
+        fields of the related model. By default, a field matches when it
+        contains the term, ignoring case.
+
+        ???+ example
+            ```python
+            from sqlalchemy import String, cast, func
+
+
+            class UserAdmin(ModelView, model=User):
+                column_searchable_list = [User.name, User.email]
+
+                def search_expression(self, field, term):
+                    # Ignore accents (PostgreSQL unaccent extension).
+                    return func.unaccent(cast(field, String)).ilike(
+                        func.unaccent(f"%{term}%")
+                    )
+            ```
+        """
+
+        return cast(field, String).ilike(f"%{term}%")
 
     def list_query(self, request: Request) -> Select:
         """

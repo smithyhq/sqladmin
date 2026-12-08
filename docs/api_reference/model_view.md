@@ -63,6 +63,7 @@
         - list_query
         - count_query
         - search_query
+        - search_expression
         - sort_query
         - details_query
         - on_model_change

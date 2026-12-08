@@ -817,6 +817,20 @@ def test_search_query() -> None:
     assert "lower(CAST(profiles.role AS VARCHAR))" in str(stmt)
 
 
+def test_search_expression_override() -> None:
+    class AddressAdmin(ModelView, model=Address):
+        column_searchable_list = [Address.name, "user.name"]
+
+        def search_expression(self, field, term):
+            return field == term
+
+    stmt = AddressAdmin().search_query(select(Address), "example")
+
+    assert "addresses.name = :name_1" in str(stmt)
+    assert "users.name = :name_2" in str(stmt)
+    assert "lower" not in str(stmt)
+
+
 def test_sort_multi_fields_no_duplicate_joins() -> None:
     class AddressAdmin(ModelView, model=Address):
         column_sortable_list = [Address.id, "user.id", "user.name"]

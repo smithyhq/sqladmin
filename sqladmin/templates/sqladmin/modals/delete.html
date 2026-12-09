@@ -18,7 +18,7 @@
             </div>
             <div class="col">
               <button id="modal-delete-button" hx-swap="none" hx-sync="this:drop" hx-config='{"timeout": 0}'
-                class="btn btn-danger w-100">
+                data-error-text="{{ _('The request failed') }}" class="btn btn-danger w-100">
                 {{ _("Delete") }}
               </button>
             </div>

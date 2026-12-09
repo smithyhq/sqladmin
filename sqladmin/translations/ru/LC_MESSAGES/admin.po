@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SQLAdmin VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-09-16 14:31+0000\n"
+"POT-Creation-Date: 2026-12-09 04:07+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Vahid Hasanzade <@vahidzhe>\n"
 "Language: ru\n"
@@ -19,52 +19,52 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: sqladmin/contrib/rbac.py:369
+#: sqladmin/contrib/rbac.py:366
 msgid "List"
 msgstr "Список"
 
-#: sqladmin/contrib/rbac.py:370
+#: sqladmin/contrib/rbac.py:367
 msgid "Details"
 msgstr "Подробности"
 
-#: sqladmin/contrib/rbac.py:371
+#: sqladmin/contrib/rbac.py:368
 msgid "Create"
 msgstr "Создание"
 
-#: sqladmin/contrib/rbac.py:372 sqladmin/templates/sqladmin/details.html:80
+#: sqladmin/contrib/rbac.py:369 sqladmin/templates/sqladmin/details.html:80
 #: sqladmin/templates/sqladmin/list.html:166
 msgid "Edit"
 msgstr "Изменить"
 
-#: sqladmin/contrib/rbac.py:373 sqladmin/templates/sqladmin/details.html:73
+#: sqladmin/contrib/rbac.py:370 sqladmin/templates/sqladmin/details.html:73
 #: sqladmin/templates/sqladmin/list.html:174
-#: sqladmin/templates/sqladmin/modals/delete.html:21
+#: sqladmin/templates/sqladmin/modals/delete.html:22
 msgid "Delete"
 msgstr "Удалить"
 
-#: sqladmin/contrib/rbac.py:374 sqladmin/templates/sqladmin/list.html:21
+#: sqladmin/contrib/rbac.py:371 sqladmin/templates/sqladmin/list.html:21
 #: sqladmin/templates/sqladmin/list.html:35
 msgid "Export"
 msgstr "Экспорт"
 
-#: sqladmin/contrib/rbac.py:375
+#: sqladmin/contrib/rbac.py:372
 #: sqladmin/templates/sqladmin/modals/import.html:44
 msgid "Import"
 msgstr "Импорт"
 
-#: sqladmin/contrib/rbac.py:423
+#: sqladmin/contrib/rbac.py:414
 msgid "Access"
 msgstr "Доступ"
 
-#: sqladmin/contrib/rbac.py:467
+#: sqladmin/contrib/rbac.py:461
 msgid "Page"
 msgstr "Страница"
 
-#: sqladmin/contrib/rbac.py:467 sqladmin/contrib/rbac.py:573
+#: sqladmin/contrib/rbac.py:461 sqladmin/contrib/rbac.py:567
 msgid "Permissions"
 msgstr "Права доступа"
 
-#: sqladmin/contrib/rbac.py:627
+#: sqladmin/contrib/rbac.py:621
 #, python-format
 msgid "You are not allowed to grant: %(permissions)s"
 msgstr "Вы не можете выдать следующие права: %(permissions)s"
@@ -237,6 +237,10 @@ msgstr "Применить фильтр"
 #: sqladmin/templates/sqladmin/modals/delete.html:8
 msgid "Please confirm"
 msgstr "Подтвердите"
+
+#: sqladmin/templates/sqladmin/modals/delete.html:21
+msgid "The request failed"
+msgstr ""
 
 #: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:21
 #: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:21

@@ -1,9 +1,5 @@
-// Handle delete modal.
-//
-// One dialog serves every delete link (rows, bulk delete, details page), so
-// fill in the link's text and point the confirm button at the link's URL.
-// htmx only re-reads a changed hx-* attribute when processing is forced.
-// The server answers with an HX-Redirect header, which htmx follows.
+// One delete dialog serves every delete link: point its button at the link's
+// URL. htmx follows the server's HX-Redirect header after the delete.
 function prepareDeleteModal(element) {
   var name = element.data("name");
   var pk = element.data("pk");
@@ -11,11 +7,9 @@ function prepareDeleteModal(element) {
 
   var button = document.getElementById("modal-delete-button");
   button.setAttribute("hx-delete", element.data("url"));
-  htmx.process(button, true);
+  htmx.process(button, true); // re-read the changed hx-delete
 }
 
-// `show` fires before the fade-in, so the button already points at the right
-// URL if it is clicked while the dialog is still appearing.
 $(document).on('show.bs.modal', '#modal-delete', function (event) {
   prepareDeleteModal($(event.relatedTarget));
 });
@@ -43,7 +37,8 @@ document.addEventListener('htmx:error', function (event) {
     return;
   }
 
-  alert('The request failed: ' + (event.detail.error || 'no response'));
+  const message = event.target.dataset.errorText || 'The request failed';
+  alert(event.detail.error ? message + ': ' + event.detail.error : message);
 });
 
 // Handle import modal

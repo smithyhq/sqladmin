@@ -9,6 +9,7 @@ from sqlalchemy import Column, Integer, String, select
 from sqlalchemy.orm import declarative_base, sessionmaker
 from starlette.applications import Starlette
 from starlette.testclient import TestClient
+from starlette.types import Receive, Scope, Send
 
 from sqladmin import Admin, ModelView
 from sqladmin.i18n import (
@@ -351,6 +352,38 @@ def test_switcher_absent_without_i18n_config() -> None:
         response = c.get("/admin/user/list")
 
     assert "Azərbaycan" not in response.text
+
+
+def test_html_lang_follows_locale(client: TestClient) -> None:
+    response = client.get("/admin/user/list?lang=fr")
+
+    assert '<html lang="fr">' in response.text
+
+
+def test_html_lang_without_i18n_config() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine)
+    admin.add_view(UserAdmin)
+
+    with TestClient(app) as c:
+        response = c.get("/admin/user/list")
+
+    assert '<html lang="en">' in response.text
+
+
+def test_html_lang_ignores_locale_set_without_i18n_config() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine)
+    admin.add_view(UserAdmin)
+
+    async def french_dates(scope: Scope, receive: Receive, send: Send) -> None:
+        set_locale("fr")
+        await app(scope, receive, send)
+
+    with TestClient(french_dates) as c:
+        response = c.get("/admin/user/list")
+
+    assert '<html lang="en">' in response.text
 
 
 ######################################################

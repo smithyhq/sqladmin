@@ -63,6 +63,7 @@ from sqladmin.helpers import (
 )
 from sqladmin.i18n import (
     BABEL_INSTALLED,
+    DEFAULT_LOCALE,
     I18nConfig,
     LocaleMiddleware,
     get_locale,
@@ -261,6 +262,7 @@ class BaseAdmin:
             # No i18n configured: keep templates that use ``_("...")`` working
             # by installing identity (null) translation callables.
             templates.env.globals["i18n_config"] = I18nConfig()
+            templates.env.globals["get_locale"] = lambda: DEFAULT_LOCALE
             templates.env.install_null_translations(newstyle=True)  # type: ignore[attr-defined]
 
         return templates

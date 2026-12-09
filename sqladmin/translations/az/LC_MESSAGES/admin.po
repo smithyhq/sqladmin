@@ -8,8 +8,8 @@ msgstr ""
 "Project-Id-Version: SQLAdmin VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-09-16 14:31+0000\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: Vahid Hasanzade <@vahidzhe>\n"
+"PO-Revision-Date: 2026-12-09 00:00+0000\n"
+"Last-Translator: Hasan Sezer Taşan <@hasansezertasan>\n"
 "Language: az\n"
 "Language-Team: az <LL@li.org>\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
@@ -66,7 +66,7 @@ msgstr "İcazələr"
 #: sqladmin/contrib/rbac.py:627
 #, python-format
 msgid "You are not allowed to grant: %(permissions)s"
-msgstr "Aşağıdakı icazələri verə bilməzsiniz: %(permissions)s"
+msgstr "Bu icazələri verə bilməzsiniz: %(permissions)s"
 
 #: sqladmin/templates/sqladmin/create.html:7
 #: sqladmin/templates/sqladmin/list.html:50
@@ -121,7 +121,7 @@ msgstr "Yeni kimi yadda saxla"
 
 #: sqladmin/templates/sqladmin/layout.html:28
 msgid "Logout"
-msgstr "Çıxış"
+msgstr "Çıxış et"
 
 #: sqladmin/templates/sqladmin/layout.html:44
 msgid "Language"

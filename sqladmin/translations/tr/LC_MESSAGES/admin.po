@@ -8,8 +8,8 @@ msgstr ""
 "Project-Id-Version: SQLAdmin VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-09-16 14:31+0000\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: Vahid Hasanzade <@vahidzhe>\n"
+"PO-Revision-Date: 2026-12-09 00:00+0000\n"
+"Last-Translator: Hasan Sezer Taşan <@hasansezertasan>\n"
 "Language: tr\n"
 "Language-Team: tr <LL@li.org>\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
@@ -66,7 +66,7 @@ msgstr "İzinler"
 #: sqladmin/contrib/rbac.py:627
 #, python-format
 msgid "You are not allowed to grant: %(permissions)s"
-msgstr "Aşağıdaki izinleri veremezsiniz: %(permissions)s"
+msgstr "Şu izinleri verme yetkiniz yok: %(permissions)s"
 
 #: sqladmin/templates/sqladmin/create.html:7
 #: sqladmin/templates/sqladmin/list.html:50
@@ -96,7 +96,7 @@ msgstr "Kaydet ve düzenlemeye devam et"
 #: sqladmin/templates/sqladmin/create.html:34
 #: sqladmin/templates/sqladmin/edit.html:38
 msgid "Save and add another"
-msgstr "Kaydet ve başka ekle"
+msgstr "Kaydet ve başka bir tane daha ekle"
 
 #: sqladmin/templates/sqladmin/details.html:18
 msgid "Column"
@@ -121,7 +121,7 @@ msgstr "Yeni olarak kaydet"
 
 #: sqladmin/templates/sqladmin/layout.html:28
 msgid "Logout"
-msgstr "Çıkış"
+msgstr "Çıkış yap"
 
 #: sqladmin/templates/sqladmin/layout.html:44
 msgid "Language"
@@ -210,7 +210,7 @@ msgstr "Parola"
 
 #: sqladmin/templates/sqladmin/login.html:32
 msgid "Login"
-msgstr "Giriş"
+msgstr "Giriş yap"
 
 #: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:5
 #: sqladmin/templates/sqladmin/modals/import.html:4

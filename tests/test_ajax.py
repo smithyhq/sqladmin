@@ -640,6 +640,46 @@ async def test_ajax_where_condition(
     )
 
 
+async def test_ajax_search_matches_like_by_default() -> None:
+    async with session_maker() as s:
+        s.add_all([Team(name="AB"), Team(name="xaby")])
+        await s.commit()
+
+    loader = QueryAjaxModelLoader(
+        name="team",
+        model=Team,
+        model_admin=MemberAdmin(),
+        fields=("name",),
+    )
+    request = Request({"type": "http"})
+
+    teams = await loader.get_list(request, "ab")
+
+    assert sorted(team.name for team in teams) == ["AB", "xaby"]
+
+
+async def test_ajax_search_uses_search_expression() -> None:
+    class ExactMemberAdmin(MemberAdmin):
+        def search_expression(self, field, term):
+            return field == term
+
+    async with session_maker() as s:
+        s.add_all([Team(name="AB"), Team(name="ABC")])
+        await s.commit()
+
+    loader = QueryAjaxModelLoader(
+        name="team",
+        model=Team,
+        model_admin=ExactMemberAdmin(),
+        fields=("name",),
+    )
+    request = Request({"type": "http"})
+
+    teams = await loader.get_list(request, "AB")
+
+    assert [team.name for team in teams] == ["AB"]
+
+
 async def test_format_by_pk_single_pk() -> None:
     async with session_maker() as s:
         user = User(name="Arya")

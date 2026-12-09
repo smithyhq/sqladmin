@@ -131,6 +131,7 @@ The options available are:
 - `list_query`: A method with the signature of `(request) -> stmt` which can customize the list query.
 - `count_query`: A method with the signature of `(request) -> stmt` which can customize the count query.
 - `search_query`: A method with the signature of `(stmt, term) -> stmt` which can customize the search query.
+- `search_expression`: A method with the signature of `(field, term) -> condition` which can customize how each searched field matches the term. It also applies to the `form_ajax_refs` searches of this view, on the fields of the related model.
 - `column_filters`: A list of objects that implement the `ColumnFilter` protocol to be displayed in the list page. See example below.
 - `details_query`: A method with the signature of `(request) -> stmt` which can customize the details query.
 

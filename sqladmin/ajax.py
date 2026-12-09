@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Iterable
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import String, cast, inspect, or_, select
+from sqlalchemy import inspect, or_, select
 from sqlalchemy.orm.attributes import InstrumentedAttribute
 from sqlalchemy.sql.elements import ColumnElement
 from starlette.requests import Request
@@ -196,9 +196,9 @@ class QueryAjaxModelLoader:
     async def get_list(self, request: Request, term: str) -> list[Any]:
         stmt = select(self.model)
 
-        # no type casting to string if a ColumnAssociationProxyInstance is given
         filters = [
-            cast(field, String).ilike(f"%{term}%") for field in self._cached_fields
+            self.model_admin.search_expression(field, term)
+            for field in self._cached_fields
         ]
 
         stmt = stmt.filter(or_(*filters))

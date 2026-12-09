@@ -136,6 +136,63 @@ For example, if there is some Javascript you want to run on every page, you can 
 
 If your customizations are so extensive that using blocks isn't sufficient, you can completely replace a default template. To do this, copy the existing template from SQLAdmin's `templates/sqladmin` into your project's `templates/sqladmin` directory without using `extends`. It will then be loaded instead of the one in the package, bypassing the original entirely.
 
+## JavaScript and htmx
+
+SQLAdmin ships [htmx](https://htmx.org/) 4 and loads it on every page from
+`base.html`, before SQLAdmin's own `main.js`. It is served from the admin's
+static files, so it works without a CDN, and you can use `hx-*` attributes in
+your own templates. In this example, `/notify` stands for an endpoint of your
+own application:
+
+!!! example
+
+    ```html title="myproject/templates/sqladmin/custom_details.html"
+    {% extends "sqladmin/details.html" %}
+    {% block content %}
+        {{ super() }}
+        <button hx-post="/notify" hx-swap="outerHTML">Notify the owner</button>
+    {% endblock %}
+    ```
+
+Write these attributes for htmx 4. If you have code written for htmx 2, see
+[What's new in htmx 4](https://four.htmx.org/docs/whats-new-in-htmx-4), or load
+the [htmx-2-compat](https://four.htmx.org/extensions/htmx-2-compat) extension
+in the `tail_js` block, after `{{ super() }}` so that htmx is already loaded.
+The extension changes htmx's defaults for every admin page, not only for your
+own templates. Do not load a second copy of htmx on admin pages.
+
+### Upgrading templates that override SQLAdmin's
+
+Templates that extend SQLAdmin's templates with `{% extends %}` and `{{ super() }}`
+need no change. If you fully replaced one of these templates, update your copy:
+
+- **`base.html`, or a `tail_js` block without `{{ super() }}`:** load htmx
+  before `main.js`:
+
+    ```html
+    <script src="{{ url_for('admin:statics', path='vendor/htmx/htmx.min.js') }}"></script>
+    <script src="{{ url_for('admin:statics', path='js/main.js') }}"></script>
+    ```
+
+- **`modals/delete.html`:** the confirm button's `data-url` attribute is no
+  longer read, and the old click handler is gone, so a copy that still uses it
+  does not delete anything. Keep the button's `id` and give it these attributes:
+
+    ```html
+    <button id="modal-delete-button" hx-swap="none" hx-sync="this:drop"
+            hx-config='{"timeout": 0}' class="btn btn-danger w-100">
+    ```
+
+    SQLAdmin sets the button's `hx-delete` URL when the dialog opens.
+    `hx-swap="none"` stops htmx from putting a plain-text error message
+    inside the button, `hx-sync="this:drop"` ignores a second click while the
+    first one is running, and `hx-config` turns off htmx's 60-second timeout,
+    so a slow delete is not cut off.
+
+The delete endpoint still returns the URL to go to next as plain text, so your
+own scripts that call it keep working. It now also sends that URL in the
+`HX-Redirect` header, which htmx follows.
+
 ## Customizing Jinja2 environment
 
 You can add custom environment options to use it on your custom templates. First set up a project:

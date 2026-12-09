@@ -16,7 +16,7 @@ from typing import (
     cast,
     no_type_check,
 )
-from urllib.parse import parse_qsl, urljoin
+from urllib.parse import parse_qsl, quote, urljoin
 
 import anyio
 from jinja2 import ChoiceLoader, FileSystemLoader, PackageLoader, PrefixLoader
@@ -827,7 +827,11 @@ class Admin(BaseAdminView):
 
         url = URL(str(request.url_for("admin:list", identity=identity)))
         url = url.include_query_params(**referer_params)
-        return PlainTextResponse(content=str(url))
+        # htmx follows HX-Redirect; the body keeps the URL for other callers.
+        # Header values must be ASCII, so non-ASCII path characters (for
+        # example in base_url) are percent-encoded; the rest is left as is.
+        redirect = quote(str(url), safe=":/?#[]@!$&'()*+,;=%")
+        return PlainTextResponse(content=str(url), headers={"HX-Redirect": redirect})
 
     async def _resolve_after_change_response(
         self,

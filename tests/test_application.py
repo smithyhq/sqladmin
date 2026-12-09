@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from urllib.parse import unquote
 
 import pytest
 from sqlalchemy import Column, Integer, String
@@ -496,3 +497,23 @@ def test_authentication_backend_is_none():
 
     response = client.get("/admin/logout")
     assert response.status_code == 503
+
+
+def test_delete_redirect_header_with_non_ascii_base_url() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine, base_url="/管理")
+
+    class UserAdmin(ModelView, model=User):
+        pass
+
+    admin.add_view(UserAdmin)
+
+    with TestClient(app) as client:
+        response = client.delete("/管理/user/delete?pks=1")
+
+    assert response.status_code == 200
+    assert response.text.startswith("http://testserver/管理/user/list")
+    assert response.headers["HX-Redirect"].startswith(
+        "http://testserver/%E7%AE%A1%E7%90%86/user/list"
+    )
+    assert unquote(response.headers["HX-Redirect"]) == unquote(response.text)

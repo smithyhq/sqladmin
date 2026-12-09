@@ -1,36 +1,49 @@
-// Handle delete modal
-$(document).on('shown.bs.modal', '#modal-delete', function (event) {
-  var element = $(event.relatedTarget);
-
+// Handle delete modal.
+//
+// One dialog serves every delete link (rows, bulk delete, details page), so
+// fill in the link's text and point the confirm button at the link's URL.
+// htmx only re-reads a changed hx-* attribute when processing is forced.
+// The server answers with an HX-Redirect header, which htmx follows.
+function prepareDeleteModal(element) {
   var name = element.data("name");
   var pk = element.data("pk");
   $("#modal-delete-text").text("This will permanently delete " + name + " " + pk + "?");
 
-  $("#modal-delete-button").attr("data-url", element.data("url"));
+  var button = document.getElementById("modal-delete-button");
+  button.setAttribute("hx-delete", element.data("url"));
+  htmx.process(button, true);
+}
+
+// `show` fires before the fade-in, so the button already points at the right
+// URL if it is clicked while the dialog is still appearing.
+$(document).on('show.bs.modal', '#modal-delete', function (event) {
+  prepareDeleteModal($(event.relatedTarget));
 });
 
-$(document).on('click', '#modal-delete-button', function () {
-  $.ajax({
-    url: $(this).attr('data-url'),
-    method: 'DELETE',
-    headers: {
-      'Accept': 'text/html',
-    },
-    success: function (result) {
-      window.location.href = result;
-    },
-    error: function (request) {
-      const contentType = request.getResponseHeader('Content-Type') || '';
+document.addEventListener('htmx:response:error', function (event) {
+  if (event.target.id !== 'modal-delete-button') {
+    return;
+  }
 
-      if (contentType.includes('text/html')) {
-        document.open();
-        document.write(request.responseText);
-        document.close();
-      } else {
-        alert(request.responseText);
-      }
-    }
-  });
+  const ctx = event.detail.ctx;
+  const contentType = ctx.response.headers.get('Content-Type') || '';
+
+  if (contentType.includes('text/html')) {
+    document.open();
+    document.write(ctx.text);
+    document.close();
+  } else {
+    alert(ctx.text);
+  }
+});
+
+// No response at all: the network failed or the request was aborted.
+document.addEventListener('htmx:error', function (event) {
+  if (event.target.id !== 'modal-delete-button') {
+    return;
+  }
+
+  alert('The request failed: ' + (event.detail.error || 'no response'));
 });
 
 // Handle import modal
@@ -522,8 +535,12 @@ $("#action-delete").on('click', function () {
     }
   });
 
+  // Build the URL from the attribute, not from .data("url"), which holds the
+  // URL of the previous bulk delete. Bootstrap opens the dialog before this
+  // handler runs, so prepare it again with the selected rows.
   $('#action-delete').data("pk", pks);
-  $('#action-delete').data("url", $(this).data('url') + '?pks=' + pks.join(","));
+  $('#action-delete').data("url", $(this).attr('data-url') + '?pks=' + pks.join(","));
+  prepareDeleteModal($('#action-delete'));
   showModal('modal-delete');
 });
 

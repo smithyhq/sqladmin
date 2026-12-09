@@ -1,7 +1,7 @@
 SQLAdmin can translate its interface into multiple languages using
-[Babel](https://babel.pocoo.org/). Compiled catalogs for Azerbaijani (`az`),
-German (`de`), English (`en`), French (`fr`), Russian (`ru`), Turkish (`tr`) and
-Japanese (`ja`) ship with the package.
+[Babel](https://babel.pocoo.org/). Compiled catalogs for Arabic (`ar`),
+Azerbaijani (`az`), German (`de`), English (`en`), French (`fr`), Russian (`ru`),
+Turkish (`tr`) and Japanese (`ja`) ship with the package.
 
 Translation is optional. Install the extra to enable it:
 
@@ -25,7 +25,7 @@ language switcher in the navigation:
         engine,
         i18n_config=I18nConfig(
             default_locale="en",
-            language_switcher=["en", "az", "de", "ru", "tr", "ja", "fr"],
+            language_switcher=["en", "az", "de", "ru", "tr", "ja", "fr", "ar"],
         ),
     )
     ```

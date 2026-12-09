@@ -5,7 +5,7 @@
   <aside class="navbar navbar-expand-lg navbar-vertical navbar-expand-md navbar-dark" data-bs-theme="dark">
     <div class="container-fluid">
       <h1 class="navbar-brand navbar-brand-autodark">
-        <a href="{{ url_for('admin:index') }}">
+        <a href="{{ admin_url_for(request, 'index') }}">
           {% if admin.logo_url %}
           <img src="{{ admin.logo_url }}" width="{{ admin.logo_width }}" height="{{ admin.logo_height }}" alt="{{ admin.title }}" class="navbar-brand-logo" />
           {% else %}
@@ -24,7 +24,7 @@
         </div>
       </nav>
       {% if admin.authentication_backend %}
-      <a href="{{ request.url_for('admin:logout') }}" class="btn btn-secondary btn-icon m-2 px-2">
+      <a href="{{ admin_url_for(request, 'logout') }}" class="btn btn-secondary btn-icon m-2 px-2">
         <span class="me-2">{{ _("Logout") }}</span>
         <i class="fa fa-sign-out"></i>
       </a>

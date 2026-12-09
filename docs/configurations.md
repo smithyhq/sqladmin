@@ -780,3 +780,26 @@ flash(request, "Process started.")  # defaults to "primary" (blue)
     Flash messages are stored in the session and displayed as Bootstrap toast
     notifications on the next page render. They are automatically cleared after
     being displayed. If no session is available, messages are silently ignored.
+
+## Multiple Admins
+
+Several `Admin` instances can share one app. Give each one its own `base_url` and a
+unique `name`; the name is the mount name and the prefix of the route names:
+
+```python
+admin = Admin(app, engine)  # name="admin", routes are "admin:index", ...
+reports = Admin(app, engine, base_url="/reports", name="reports")  # "reports:index", ...
+```
+
+SQLAdmin's own links, redirects and login redirects always use the name of the `Admin`
+handling the request. Your own `request.url_for("admin:...")` calls are never rewritten:
+they always point to the `Admin` named `admin`. Use `"reports:..."` to link to the other
+one. Mounting two Admins with the same name raises a `ValueError`.
+
+The same view class can be added to more than one `Admin`. Each `Admin` uses its own
+engine or session maker, templates and URLs for it.
+
+The `Admin` must be mounted on an app whose routes are reachable by name from the root
+router. If you mount a sub-application under a named `Mount` and put the `Admin` on it,
+`url_for` cannot find the admin routes; mount that sub-application without a name, or
+add the `Admin` to the root app. This is the same as before multiple Admins were supported.

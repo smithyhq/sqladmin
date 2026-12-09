@@ -64,6 +64,7 @@ from sqladmin.forms import (
 )
 from sqladmin.helpers import (
     Writer,
+    admin_url_for,
     default_encoder,
     get_direction,
     get_object_identifier,
@@ -970,21 +971,24 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
     def _url_for_delete(self, request: Request, obj: Any) -> str:
         pk = get_object_identifier(obj)
         query_params = urlencode({"pks": pk})
-        url = request.url_for("admin:delete", identity=self._identity_for_object(obj))
+        url = admin_url_for(request, "delete", identity=self._identity_for_object(obj))
         return str(url) + "?" + query_params
 
     def _url_for_details_with_prop(self, request: Request, obj: Any, prop: str) -> URL:
         target = getattr(obj, prop, None)
         if target is None:
             return URL()
-        return self._build_url_for("admin:details", request, target)
+        return self._build_url_for("details", request, target)
 
     def _url_for_action(self, request: Request, action_name: str) -> str:
-        return str(request.url_for(f"admin:action-{self.identity}-{action_name}"))
+        return str(admin_url_for(request, f"action-{self.identity}-{action_name}"))
 
     def _build_url_for(self, name: str, request: Request, obj: Any) -> URL:
-        return request.url_for(
-            name,
+        # Accept the legacy "admin:" prefix used by templates copied from older
+        # releases; the Admin handling the request supplies the real prefix.
+        return admin_url_for(
+            request,
+            name.removeprefix("admin:"),
             identity=self._identity_for_object(obj),
             pk=get_object_identifier(obj),
         )

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SQLAdmin VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-09 04:07+0300\n"
+"POT-Creation-Date: 2026-12-10 02:23+0300\n"
 "PO-Revision-Date: 2026-12-04 09:46+0100\n"
 "Last-Translator: Éloi Rivard\n"
 "Language: fr\n"
@@ -37,7 +37,7 @@ msgstr "Modifier"
 
 #: sqladmin/contrib/rbac.py:370 sqladmin/templates/sqladmin/details.html:73
 #: sqladmin/templates/sqladmin/list.html:174
-#: sqladmin/templates/sqladmin/modals/delete.html:22
+#: sqladmin/templates/sqladmin/modals/delete.html:23
 msgid "Delete"
 msgstr "Supprimer"
 
@@ -76,7 +76,7 @@ msgstr "Créer %(name)s"
 
 #: sqladmin/templates/sqladmin/create.html:24
 #: sqladmin/templates/sqladmin/edit.html:26
-#: sqladmin/templates/sqladmin/modals/delete.html:16
+#: sqladmin/templates/sqladmin/modals/delete.html:17
 #: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:16
 #: sqladmin/templates/sqladmin/modals/import.html:39
 #: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:16
@@ -237,7 +237,12 @@ msgstr "Appliquer le filtre"
 msgid "Please confirm"
 msgstr "Veuillez confirmer"
 
-#: sqladmin/templates/sqladmin/modals/delete.html:21
+#: sqladmin/templates/sqladmin/modals/delete.html:10
+#, python-format
+msgid "This will permanently delete %(name)s %(pk)s?"
+msgstr ""
+
+#: sqladmin/templates/sqladmin/modals/delete.html:22
 msgid "The request failed"
 msgstr ""
 

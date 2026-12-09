@@ -6,7 +6,8 @@
       <div class="modal-body text-center py-4">
         <i class="text-danger fa-solid fa-triangle-exclamation fa-2x"></i>
         <h3>{{ _("Please confirm") }}</h3>
-        <div id="modal-delete-text" class="text-muted"></div>
+        <div id="modal-delete-text" class="text-muted"
+          data-template="{{ _('This will permanently delete %(name)s %(pk)s?', name='{name}', pk='{pk}') }}"></div>
       </div>
       <div class="modal-footer">
         <div class="w-100">

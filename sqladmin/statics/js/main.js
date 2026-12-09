@@ -1,9 +1,20 @@
 // One delete dialog serves every delete link: point its button at the link's
 // URL. htmx follows the server's HX-Redirect header after the delete.
 function prepareDeleteModal(element) {
-  var name = element.data("name");
-  var pk = element.data("pk");
-  $("#modal-delete-text").text("This will permanently delete " + name + " " + pk + "?");
+  if (typeof htmx === "undefined") {
+    throw new Error(
+      "SQLAdmin: htmx is not loaded, so Delete does nothing. A template that " +
+      "replaces base.html must load it before main.js; see \"Upgrading " +
+      "templates that override SQLAdmin's\" in the docs."
+    );
+  }
+
+  var name = String(element.data("name"));
+  var pk = String(element.data("pk"));
+  var text = document.getElementById("modal-delete-text");
+  // An overridden delete.html may not have the translated data-template.
+  var template = text.dataset.template || "This will permanently delete {name} {pk}?";
+  text.textContent = template.split("{name}").join(name).split("{pk}").join(pk);
 
   var button = document.getElementById("modal-delete-button");
   button.setAttribute("hx-delete", element.data("url"));

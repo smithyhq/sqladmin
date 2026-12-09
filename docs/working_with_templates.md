@@ -176,10 +176,13 @@ fully replaced one of these templates, update your copy:
 
 - **`modals/delete.html`:** an old copy still deletes, as long as the confirm
   button keeps its `id`; its `data-url` attribute is no longer read. Copy the
-  new button attributes to ignore a double click, keep a slow delete from timing
-  out, and show a translated error message:
+  new attributes to ignore a double click, keep a slow delete from timing out,
+  and show translated texts:
 
     ```html
+    <div id="modal-delete-text" class="text-muted"
+         data-template="{{ _('This will permanently delete %(name)s %(pk)s?', name='{name}', pk='{pk}') }}"></div>
+    ...
     <button id="modal-delete-button" hx-swap="none" hx-sync="this:drop"
             hx-config='{"timeout": 0}'
             data-error-text="{{ _('The request failed') }}"

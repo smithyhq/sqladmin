@@ -1,5 +1,6 @@
 import datetime
 import importlib
+import re
 import sys
 from collections.abc import Generator
 from unittest import mock
@@ -351,6 +352,71 @@ def test_switcher_absent_without_i18n_config() -> None:
         response = c.get("/admin/user/list")
 
     assert "Azərbaycan" not in response.text
+
+
+######################################################
+################ LAZY COLUMN LABELS ##################
+######################################################
+class LazyLabelUserAdmin(ModelView, model=User):
+    column_list = [User.id, User.name]
+    column_details_list = [User.id, User.name]
+    column_searchable_list = [User.name]
+    column_labels = {User.name: lazy_gettext("Save")}
+    use_pretty_export = True
+
+
+@pytest.fixture
+def lazy_label_client() -> Generator[TestClient, None, None]:
+    with session_maker() as session:
+        session.add(User(name="Joe"))
+        session.commit()
+
+    app = Starlette()
+    admin = Admin(
+        app=app,
+        engine=engine,
+        i18n_config=I18nConfig(language_switcher=SWITCHER),
+    )
+    admin.add_view(LazyLabelUserAdmin)
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.mark.parametrize("locale, expected", [("de", "Speichern"), ("en", "Save")])
+def test_lazy_column_label_in_list(
+    lazy_label_client: TestClient, locale: str, expected: str
+) -> None:
+    response = lazy_label_client.get(f"/admin/user/list?lang={locale}")
+    headers = re.findall(r"<th>(.*?)</th>", response.text, re.S)
+
+    assert response.status_code == 200
+    assert expected in [header.strip() for header in headers]
+    assert f': {expected}"' in response.text  # search placeholder
+
+
+def test_lazy_column_label_in_details(lazy_label_client: TestClient) -> None:
+    response = lazy_label_client.get("/admin/user/details/1?lang=de")
+
+    assert response.status_code == 200
+    assert "<td>Speichern</td>" in response.text
+
+
+@pytest.mark.parametrize("url", ["/admin/user/create", "/admin/user/edit/1"])
+def test_lazy_column_label_in_form(lazy_label_client: TestClient, url: str) -> None:
+    response = lazy_label_client.get(f"{url}?lang=de")
+    labels = re.findall(
+        r'<label[^>]*for="name"[^>]*>(.*?)</label>', response.text, re.S
+    )
+
+    assert response.status_code == 200
+    assert [label.strip() for label in labels] == ["Speichern"]
+
+
+def test_lazy_column_label_in_export(lazy_label_client: TestClient) -> None:
+    response = lazy_label_client.get("/admin/user/export/csv?lang=de")
+
+    assert response.status_code == 200
+    assert response.text.splitlines()[0] == "id,Speichern"
 
 
 ######################################################

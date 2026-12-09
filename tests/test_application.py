@@ -1,5 +1,4 @@
 from collections.abc import Generator
-from urllib.parse import unquote
 
 import pytest
 from sqlalchemy import Column, Integer, String
@@ -512,8 +511,9 @@ def test_delete_redirect_header_with_non_ascii_base_url() -> None:
         response = client.delete("/管理/user/delete?pks=1")
 
     assert response.status_code == 200
-    assert response.text.startswith("http://testserver/管理/user/list")
-    assert response.headers["HX-Redirect"].startswith(
-        "http://testserver/%E7%AE%A1%E7%90%86/user/list"
+    query = "?error=404%3A+Object+not+found"
+    assert response.text == "http://testserver/管理/user/list" + query
+    assert (
+        response.headers["HX-Redirect"]
+        == "http://testserver/%E7%AE%A1%E7%90%86/user/list" + query
     )
-    assert unquote(response.headers["HX-Redirect"]) == unquote(response.text)

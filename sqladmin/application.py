@@ -827,10 +827,8 @@ class Admin(BaseAdminView):
 
         url = URL(str(request.url_for("admin:list", identity=identity)))
         url = url.include_query_params(**referer_params)
-        # htmx follows HX-Redirect; the body keeps the URL for other callers.
-        # Header values must be ASCII, so non-ASCII path characters (for
-        # example in base_url) are percent-encoded; the rest is left as is.
-        redirect = quote(str(url), safe=":/?#[]@!$&'()*+,;=%")
+        # Headers must be ASCII: quote like Starlette's RedirectResponse does.
+        redirect = quote(str(url), safe=":/%#?=@[]!$&'()*+,;")
         return PlainTextResponse(content=str(url), headers={"HX-Redirect": redirect})
 
     async def _resolve_after_change_response(

@@ -138,10 +138,22 @@ def test_delete_from_the_details_page(page: Page, users: dict[str, int]) -> None
 
 
 def test_double_click_deletes_once_without_an_error(list_page: Page) -> None:
+    # Whether a second delete shows an error depends on timing, so also count
+    # the delete requests: a double click must send only one.
+    deletes: list[str] = []
+    list_page.on(
+        "request",
+        lambda request: (
+            deletes.append(request.url) if request.method == "DELETE" else None
+        ),
+    )
     dialog = open_delete(list_page, "bob")
     dialog.get_by_role("button", name="Delete").dblclick()
 
     expect_rows(list_page, ["alice", "carol", "protected", "broken"])
+    list_page.wait_for_load_state("networkidle")
+    assert len(deletes) == 1
+    expect(list_page).not_to_have_url(re.compile(r"error="))
     expect(list_page.get_by_role("alert")).to_have_count(0)
 
 

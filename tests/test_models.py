@@ -624,7 +624,7 @@ async def test_get_model_objects_uses_list_query() -> None:
     assert len(await view.get_model_objects(request)) == 1
 
 
-async def test_run_arbitrary_query_sync_runs_in_thread() -> None:
+async def test_filter_lookups_run_sync_queries_in_thread() -> None:
     session = session_maker()
     session.add(User(name="batman"))
     session.commit()
@@ -632,6 +632,8 @@ async def test_run_arbitrary_query_sync_runs_in_thread() -> None:
     class UserAdmin(ModelView, model=User):
         session_maker = session_maker
 
+    view = UserAdmin()
+    request = Request({"type": "http"})
     threads = []
 
     def record_thread(*args: object) -> None:
@@ -639,11 +641,13 @@ async def test_run_arbitrary_query_sync_runs_in_thread() -> None:
 
     event.listen(engine, "before_cursor_execute", record_thread)
     try:
-        rows = await UserAdmin()._run_arbitrary_query(select(User.name).distinct())
+        lookups = await AllUniqueStringValuesFilter(User.name).lookups(
+            request, User, view._run_arbitrary_query
+        )
     finally:
         event.remove(engine, "before_cursor_execute", record_thread)
 
-    assert [row[0] for row in rows] == ["batman"]
+    assert lookups == [("__all", "All"), ("batman", "batman")]
     assert threads
     assert threading.get_ident() not in threads
 

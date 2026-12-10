@@ -148,11 +148,14 @@ class Query:
             )
         request.state._sqladmin_after_change_response = result
 
-    def _update_sync(self, pk: Any, data: dict[str, Any], request: Request) -> Any:
+    def _update_stmt(self, pk: Any) -> Select:
         stmt = self.model_view._stmt_by_identifier(pk)
-
         for relation in self.model_view._form_relations:
             stmt = stmt.options(selectinload(relation))
+        return stmt
+
+    def _update_sync(self, pk: Any, data: dict[str, Any], request: Request) -> Any:
+        stmt = self._update_stmt(pk)
 
         with self.model_view.session_maker(expire_on_commit=False) as session:
             obj = session.execute(stmt).scalars().first()
@@ -170,10 +173,7 @@ class Query:
     async def _update_async(
         self, pk: Any, data: dict[str, Any], request: Request
     ) -> Any:
-        stmt = self.model_view._stmt_by_identifier(pk)
-
-        for relation in self.model_view._form_relations:
-            stmt = stmt.options(selectinload(relation))
+        stmt = self._update_stmt(pk)
 
         async with self.model_view.session_maker(expire_on_commit=False) as session:
             result = await session.execute(stmt)

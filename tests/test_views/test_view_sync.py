@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     event,
     func,
+    inspect,
     select,
 )
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -881,6 +882,42 @@ def test_update_submit_form(client: TestClient) -> None:
         result = s.execute(stmt).all()
     for address in result:
         assert address[0].user_id == 1
+
+
+def test_update_loads_form_relations_before_on_model_change() -> None:
+    """With a sync engine on_model_change runs on the event loop, so the
+    relations in the form must already be loaded there."""
+
+    unloaded: list[bool] = []
+
+    class CheckingUserAdmin(ModelView, model=User):
+        form_columns = [User.name, User.addresses]
+
+        async def on_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            unloaded.append("addresses" in inspect(model).unloaded)
+
+    with session_maker() as session:
+        user = User(name="Joe")
+        session.add(user)
+        session.flush()
+        session.add(Address(user=user))
+        session.commit()
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(CheckingUserAdmin)
+
+    with TestClient(app=local_app, base_url="http://testserver") as local_client:
+        response = local_client.post(
+            "/admin/user/edit/1",
+            data={"name": "Jack", "addresses": ["1"]},
+            follow_redirects=False,
+        )
+
+    assert response.status_code == 302
+    assert unloaded == [False]
 
 
 def test_update_wtforms_reserved_filed_names(client: TestClient) -> None:

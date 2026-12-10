@@ -1,11 +1,21 @@
 import enum
+import threading
 from collections.abc import Generator
 from uuid import UUID as PyUUID
 
 import pytest
 from jinja2 import TemplateNotFound
 from markupsafe import Markup
-from sqlalchemy import Boolean, Column, Enum, ForeignKey, Integer, String, select
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Enum,
+    ForeignKey,
+    Integer,
+    String,
+    event,
+    select,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import (
     Mapped,
@@ -612,6 +622,34 @@ async def test_get_model_objects_uses_list_query() -> None:
     request = Request({"type": "http"})
 
     assert len(await view.get_model_objects(request)) == 1
+
+
+async def test_filter_lookups_run_sync_queries_in_thread() -> None:
+    session = session_maker()
+    session.add(User(name="batman"))
+    session.commit()
+
+    class UserAdmin(ModelView, model=User):
+        session_maker = session_maker
+
+    view = UserAdmin()
+    request = Request({"type": "http"})
+    threads = []
+
+    def record_thread(*args: object) -> None:
+        threads.append(threading.get_ident())
+
+    event.listen(engine, "before_cursor_execute", record_thread)
+    try:
+        lookups = await AllUniqueStringValuesFilter(User.name).lookups(
+            request, User, view._run_arbitrary_query
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", record_thread)
+
+    assert lookups == [("__all", "All"), ("batman", "batman")]
+    assert threads
+    assert threading.get_ident() not in threads
 
 
 async def test_get_details_query() -> None:

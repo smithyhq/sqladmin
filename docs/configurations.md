@@ -674,6 +674,57 @@ after a successful create or edit:
     cookbook for a practical example of returning a custom `Response` to show a
     secret on the create page after generating a token.
 
+### Rejecting a save with `ModelValidationError`
+
+Raise `sqladmin.exceptions.ModelValidationError` from `on_model_change` to stop a
+create or edit and show messages on the form. The form is shown again with the
+submitted values and status 400, and nothing is saved.
+
+- Positional arguments are form-level messages, shown above the form, one per line.
+- Keyword arguments map a model attribute name to a message shown under that field.
+  A name that matches no form field is shown above the form as `name: message`.
+- With no arguments, a generic `Validation error` is shown.
+
+!!! example
+
+    ```python
+    from sqladmin import ModelView
+    from sqladmin.exceptions import ModelValidationError
+
+
+    class UserAdmin(ModelView, model=User):
+        async def on_model_change(self, data, model, is_created, request):
+            # Field-level: shown under the "email" field
+            if not data["email"].endswith("@example.com"):
+                raise ModelValidationError(email="Use your company address.")
+
+            # Form-level: shown above the form
+            if data["start"] > data["end"]:
+                raise ModelValidationError("Start must be before end.")
+
+            # Both at once
+            if data["name"] == "admin":
+                raise ModelValidationError(
+                    "This user cannot be saved.", name="This name is reserved."
+                )
+
+            # Bare: shows "Validation error"
+            if data.get("locked"):
+                raise ModelValidationError()
+    ```
+
+!!! warning
+
+    Raise it from `on_model_change` only. `after_model_change` runs after the
+    database commit, so raising it there still shows the messages, but the row
+    is already saved and the change is not rolled back.
+
+!!! note
+
+    This is not `wtforms.ValidationError`, which is for form field validators.
+    Raising the WTForms one from `on_model_change` shows only a generic error
+    with no field mapping.
+
 ## Custom Action
 
 To add custom action on models to the Admin, you can use the `action` decorator.

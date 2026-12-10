@@ -53,7 +53,7 @@ from sqladmin.authorization import (
     custom_action,
 )
 from sqladmin.editors import collect_form_media
-from sqladmin.exceptions import NewUploadRequired
+from sqladmin.exceptions import ModelValidationError, NewUploadRequired
 from sqladmin.flash import get_flashed_messages
 from sqladmin.forms import WTFORMS_ATTRS, WTFORMS_ATTRS_REVERSED
 from sqladmin.helpers import (
@@ -829,6 +829,25 @@ class Admin(BaseAdminView):
         url = url.include_query_params(**referer_params)
         return PlainTextResponse(content=str(url))
 
+    async def _model_validation_error_response(
+        self,
+        request: Request,
+        context: dict[str, Any],
+        form: Any,
+        exc: ModelValidationError,
+        template: str,
+    ) -> Response:
+        """Re-render the create or edit form with the messages of ``exc``."""
+        exc.enrich_form(form)
+        if form.form_errors:
+            context["error"] = "\n".join(str(e) for e in form.form_errors)
+        return await self.templates.TemplateResponse(
+            request,
+            template,
+            context,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
     async def _resolve_after_change_response(
         self,
         request: Request,
@@ -898,6 +917,10 @@ class Admin(BaseAdminView):
         form_data_dict = self._denormalize_wtform_data(form.data, model_view.model)
         try:
             obj = await model_view.insert_model(request, form_data_dict)
+        except ModelValidationError as exc:
+            return await self._model_validation_error_response(
+                request, context, form, exc, model_view.create_template
+            )
         except Exception as e:
             logger.exception(e)
             context["error"] = str(e)
@@ -993,6 +1016,10 @@ class Admin(BaseAdminView):
                 obj = await model_view.update_model(
                     request, pk=request.path_params["pk"], data=form_data_dict
                 )
+        except ModelValidationError as exc:
+            return await self._model_validation_error_response(
+                request, context, form, exc, model_view.edit_template
+            )
         except Exception as e:
             if isinstance(e, NewUploadRequired):
                 logger.info(e)

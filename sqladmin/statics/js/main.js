@@ -700,50 +700,73 @@ function formatImportTemplate(template, values) {
   });
 })();
 
-// Event for the clear button of the optional file input
-$(document).on('click', '[data-role="clear-file-input"]', function () {
-    const fieldId = $(this).data('field-id');
-    if (!fieldId) return;
+// File inputs (FileInputWidget)
 
-    const $fileInput = $(fieldId);
-    if (!$fileInput.length || !$fileInput.is('input[type="file"]')) return;
-
-    $fileInput.wrap('<form>').closest('form').get(0).reset();
-    $fileInput.unwrap();
-});
-
-// Function for loading a file from base64 to a value in the file input
-function handlePreloadedFile(base64Data, fieldId, filename) {
-  const binaryString = window.atob(base64Data);
-  const len = binaryString.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
-  }
-  const blob = new Blob([bytes], { type: 'application/octet-stream'});
-  const file = new File([blob], filename, { type: 'application/octet-stream' });
-
-  const fileInput = document.getElementById(fieldId);
-  const dt = new DataTransfer();
-  dt.items.add(file);
-  fileInput.files = dt.files;
+function fileInputContainer(element) {
+  return $(element).closest('[data-role="file-input-container"]');
 }
 
-// Event for searching all file inputs and loading files from base64
-$(document).ready(async function() {
-  const $containers = $('.file-input-container');
+// The clear button empties the input. On an optional field it also asks the
+// server to remove the stored file.
+$(document).on('click', '[data-role="clear-file-input"]', function () {
+  const $container = fileInputContainer(this);
+  const fileInput = $container.find('input[type="file"]').get(0);
+  if (!fileInput) return;
 
-  const promises = $containers.map(function() {
-    const $container = $(this);
+  fileInput.value = '';
+  delete fileInput.dataset.preloaded;
+  $container.find('[data-role="clear-file-flag"]').val('on');
+  $container
+    .find('[data-role="file-current-value"]')
+    .addClass('text-decoration-line-through');
+});
 
-    const base64Data = $container.data('base64');
-    const fieldId = $container.data('field-id');
-    const filename = $container.data('filename');
+// A file the user picks replaces the stored one, so it cancels a clear.
+$(document).on('change', '[data-role="file-input-container"] input[type="file"]', function () {
+  const $container = fileInputContainer(this);
+  delete this.dataset.preloaded;
+  $container.find('[data-role="clear-file-flag"]').val('');
+  $container
+    .find('[data-role="file-current-value"]')
+    .removeClass('text-decoration-line-through');
+});
 
-    if (base64Data && fieldId && filename) {
-      return handlePreloadedFile(base64Data, fieldId, filename);
-    }
-  }).get();
+// A preloaded file the user left as it is is not sent back: the server keeps
+// the stored file for an empty input, instead of writing a copy of it.
+$(document).on('submit', 'form', function () {
+  $(this)
+    .find('[data-role="file-input-container"] input[type="file"]')
+    .each(function () {
+      if (this.dataset.preloaded) {
+        this.value = '';
+      }
+    });
+});
 
-  await Promise.all(promises);
+// Puts the stored file embedded in the page into its file input, as if the
+// user picked it.
+async function handlePreloadedFile(container) {
+  const $container = $(container);
+  const base64Data = $container.attr('data-base64');
+  const filename = $container.attr('data-filename');
+  const mimetype = $container.attr('data-mimetype') || 'application/octet-stream';
+  const fileInput = $container.find('input[type="file"]').get(0);
+  if (!base64Data || !filename || !fileInput) return;
+
+  try {
+    const bytes = Uint8Array.from(window.atob(base64Data), (c) => c.charCodeAt(0));
+    const file = new File([bytes], filename, { type: mimetype });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    fileInput.files = dt.files;
+    fileInput.dataset.preloaded = '1';
+  } catch (error) {
+    // The input stays empty, which keeps the stored file.
+    console.error(`Could not preload the stored file "${filename}"`, error);
+  }
+}
+
+$(document).ready(async function () {
+  const containers = $('[data-role="file-input-container"][data-base64]').get();
+  await Promise.all(containers.map(handlePreloadedFile));
 });

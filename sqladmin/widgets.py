@@ -1,10 +1,11 @@
 # mypy: disable-error-code="override"
+
 import base64
 import json
 import logging
+import mimetypes
 from typing import TYPE_CHECKING, Any
 
-from fastapi_storages import StorageFile
 from markupsafe import Markup, escape
 from wtforms import Field, SelectFieldBase, widgets
 from wtforms.widgets import html_params
@@ -128,57 +129,89 @@ class Select2TagsWidget(widgets.Select):
 
 class FileInputWidget(widgets.FileInput):
     """
-    File input widget with clear checkbox.
+    File input widget with a clear button.
+
+    On the edit page a stored file of at most ``preload_max_size`` bytes is
+    embedded in the page and put in the input, as if the user picked it.
+    A larger file, or one its storage cannot read, is shown by its path only.
+    Either way, an input the user leaves as it is keeps the stored file.
+
+    The clear button empties the input. On an optional field it also asks to
+    remove the stored file, through the ``<field_name>_checkbox`` form value.
     """
 
+    preload_max_size = 2 * 1024 * 1024
+
     def __call__(self, field: Field, **kwargs: Any) -> Markup:
-        filename = ""
-        base64_bytes = ""
-        current_value = Markup("")
+        container_attrs: dict[str, Any] = {
+            "class": "file-input-container",
+            "data-role": "file-input-container",
+        }
+        current_value = Markup()
 
-        if isinstance(field.data, StorageFile):
-            filename = field.data.name
-            current_value = Markup("Currently: {value}").format(
-                value=escape(field.data.path)
-            )
-            base64_bytes = base64.b64encode(field.data.open().read()).decode("utf-8")
+        stored = field.data if isinstance(field.data, str) and field.data else None
+        if stored is not None:
+            # An empty input keeps the stored file, so it is never required.
+            kwargs["required"] = False
+            current_value = Markup(
+                '<div class="form-text mt-0 mb-1" data-role="file-current-value">'
+                "Currently: {}</div>"
+            ).format(str(stored))
 
-        input_html = super().__call__(field, **kwargs)
+            content = self._read_preload(stored)
+            if content is not None and getattr(stored, "name", None):
+                filename = str(getattr(stored, "name", ""))
+                container_attrs["data-base64"] = base64.b64encode(content).decode()
+                container_attrs["data-filename"] = filename
+                container_attrs["data-mimetype"] = (
+                    mimetypes.guess_type(filename)[0] or "application/octet-stream"
+                )
 
+        clear_flag = Markup()
         if not field.flags.required:
-            clear_button = Markup(
-                "<button "
-                'type="button" '
-                'class="btn btn-secondary" '
-                'data-field-id="#{field_id}" '
-                'data-role="clear-file-input">'
-                '<i class="fa-solid fa-xmark"></i>'
-                "</button>"
-            ).format(field_id=escape(field.id))
-        else:
-            clear_button = Markup()
+            clear_flag = Markup(
+                '<input type="hidden" id="{}_checkbox" name="{}_checkbox" value="" '
+                'data-role="clear-file-flag">'
+            ).format(field.id, field.name)
+
+        clear_button = Markup(
+            '<button type="button" class="btn btn-outline-secondary" '
+            'data-role="clear-file-input" title="Clear" aria-label="Clear">'
+            '<i class="fa-solid fa-xmark"></i>'
+            "</button>"
+        )
 
         return Markup(
-            "<div "
-            'class="file-input-container" '
-            'data-base64="{base64}" '
-            'data-field-id="{field_id}" '
-            'data-filename="{filename}" '
-            ">"
-            '<div class="row m-0 p-0 pb-1">{current_value}</div>'
-            '<div class="row m-0 p-0">'
-            '<div class="col m-0 p-0">{input_html}</div>'
-            '<div class="col m-0 p-0 col-auto">{clear_button}</div>'
-            "</div>"
-            "</div>"
+            "<div {attrs}>{current_value}"
+            '<div class="input-group">{input_html}{clear_button}</div>'
+            "{clear_flag}</div>"
         ).format(
-            base64=escape(base64_bytes),
-            field_id=escape(field.id),
-            filename=escape(filename),
+            attrs=Markup(html_params(**container_attrs)),  # nosec: markupsafe_markup_xss
             current_value=current_value,
-            input_html=input_html,
+            input_html=super().__call__(field, **kwargs),
             clear_button=clear_button,
+            clear_flag=clear_flag,
         )
+
+    def _read_preload(self, stored: str) -> bytes | None:
+        """
+        The stored file's content to put in the input, or None when it is
+        larger than ``preload_max_size`` or its storage cannot read it.
+        """
+
+        # A stored file of a storage column, e.g. fastapi-storages' StorageFile.
+        # A plain path string is not read.
+        if not callable(getattr(stored, "open", None)) or self.preload_max_size <= 0:
+            return None
+        try:
+            with stored.open() as f:  # type: ignore[attr-defined]
+                content = f.read(self.preload_max_size + 1)
+        except (NotImplementedError, OSError):
+            logger.debug("Cannot preload stored file %r", stored, exc_info=True)
+            return None
+        if len(content) > self.preload_max_size:
+            return None
+        return content
 
 
 class BooleanInputWidget(widgets.CheckboxInput):

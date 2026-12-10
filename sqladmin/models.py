@@ -385,6 +385,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             # `request` is a starlette.requests.Request, and is optional
             pass
         ```
+
+    The formatter can also be an `async def` function.
     """
 
     page_size: ClassVar[int] = 10
@@ -521,6 +523,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             # `request` is a starlette.requests.Request, and is optional
             pass
         ```
+
+    The formatter can also be an `async def` function.
     """
 
     save_as: ClassVar[bool] = False
@@ -1349,6 +1353,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             if formatter
             else self._default_formatter(value)
         )
+        if inspect_module.isawaitable(formatted_value):
+            formatted_value = await formatted_value
         return value, formatted_value
 
     async def get_detail_value(
@@ -1369,6 +1375,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             if formatter
             else self._default_formatter_detail(value)
         )
+        if inspect_module.isawaitable(formatted_value):
+            formatted_value = await formatted_value
         return value, formatted_value
 
     def _build_column_list(

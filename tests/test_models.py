@@ -582,7 +582,7 @@ async def test_form_rules_outside_form_columns_raise() -> None:
         UserAdmin()
 
 
-async def test_form_rules_reject_attribute_from_another_model() -> None:
+async def test_form_rules_attribute_key_not_on_model_raises() -> None:
     class UserAdmin(ModelView, model=User):
         form_create_rules = [Address.user_id]
 

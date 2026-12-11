@@ -91,11 +91,14 @@ def _redirect_for_htmx(request: Request, response: Response) -> Response:
     The browser repeats a redirected request with the same method, so a
     ``DELETE`` sent after the session expired would reach the login page as a
     ``DELETE``. htmx follows ``HX-Redirect`` with a normal page load instead.
+    The response is changed in place, so headers such as ``Set-Cookie`` stay.
     """
     location = response.headers.get("location")
     is_redirect = 300 <= response.status_code < 400
     if location and is_redirect and request.headers.get("HX-Request") == "true":
-        return Response(headers={"HX-Redirect": location})
+        response.status_code = status.HTTP_200_OK
+        del response.headers["location"]
+        response.headers["HX-Redirect"] = location
     return response
 
 

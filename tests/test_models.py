@@ -20,9 +20,10 @@ from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.testclient import TestClient
+from wtforms import Form, StringField
 
 from sqladmin import Admin, ModelView, expose
-from sqladmin.exceptions import InvalidModelError
+from sqladmin.exceptions import ImproperlyConfigured, InvalidModelError
 from sqladmin.filters import AllUniqueStringValuesFilter
 from sqladmin.helpers import get_column_python_type
 from tests.common import sync_engine as engine
@@ -114,6 +115,14 @@ class Shipment(Base):
     destination_address = relationship("Address", foreign_keys=[destination_address_id])
 
 
+class ReservedName(Base):
+    __tablename__ = "reserved_names"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    data = Column(String)
+
+
 @pytest.fixture(autouse=True)
 def prepare_database() -> Generator[None, None, None]:
     Base.metadata.create_all(engine)
@@ -175,6 +184,13 @@ def test_column_list_by_str_name() -> None:
         column_list = ["id", "user_id"]
 
     assert AddressAdmin().get_list_columns() == ["id", "user_id"]
+
+
+def test_column_list_preserves_configured_order() -> None:
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.name, User.id]
+
+    assert UserAdmin().get_list_columns() == ["name", "id"]
 
 
 def test_column_filters() -> None:
@@ -443,6 +459,180 @@ def test_form_excluded_columns_by_model_column() -> None:
         form_excluded_columns = [User.id]
 
     assert UserAdmin().get_form_columns() == ["addresses", "profile", "groups", "name"]
+
+
+async def test_form_rules_preserve_configured_order() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_include_pk = True
+        form_create_rules = ["name", "id"]
+        form_edit_rules = ["id", "name"]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    create_form = await model_view.scaffold_form(model_view._form_create_rules)
+    edit_form = await model_view.scaffold_form(model_view._form_edit_rules)
+
+    assert list(create_form()._fields) == ["name", "id"]
+    assert list(edit_form()._fields) == ["id", "name"]
+
+
+async def test_form_rules_respect_form_columns() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_columns = ["name"]
+        form_include_pk = True
+        form_create_rules = ["id", "name"]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+    form = await model_view.scaffold_form(model_view._form_create_rules)
+
+    assert list(form()._fields) == ["name"]
+
+
+async def test_form_without_rules_uses_default_order() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_columns = [User.name, User.id]
+        form_include_pk = True
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    for rules in (None, []):
+        form = await model_view.scaffold_form(rules)
+        assert list(form()._fields) == ["name", "id"]
+
+
+async def test_form_rules_override_specific_rules() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_include_pk = True
+        form_rules = ["name", "id"]
+        form_create_rules = ["id", "name"]
+        form_edit_rules = ["id", "name"]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    create_form = await model_view.scaffold_form(model_view._form_create_rules)
+    edit_form = await model_view.scaffold_form(model_view._form_edit_rules)
+
+    assert list(create_form()._fields) == ["name", "id"]
+    assert list(edit_form()._fields) == ["name", "id"]
+
+
+async def test_empty_form_rules_use_specific_rules() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_include_pk = True
+        form_rules = []
+        form_create_rules = ["name", "id"]
+        form_edit_rules = ["id", "name"]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    create_form = await model_view.scaffold_form(model_view._form_create_rules)
+    edit_form = await model_view.scaffold_form(model_view._form_edit_rules)
+
+    assert list(create_form()._fields) == ["name", "id"]
+    assert list(edit_form()._fields) == ["id", "name"]
+
+
+async def test_duplicate_and_unknown_form_rules_are_ignored() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_include_pk = True
+        form_create_rules = [User.name, "missing", "name", User.id]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+    form = await model_view.scaffold_form(model_view._form_create_rules)
+
+    assert list(form()._fields) == ["name", "id"]
+
+
+async def test_form_rules_accept_model_attributes() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_include_pk = True
+        form_create_rules = [User.name, User.id]
+        form_edit_rules = [User.id, User.name]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    create_form = await model_view.scaffold_form(model_view._form_create_rules)
+    edit_form = await model_view.scaffold_form(model_view._form_edit_rules)
+
+    assert list(create_form()._fields) == ["name", "id"]
+    assert list(edit_form()._fields) == ["id", "name"]
+
+
+async def test_form_rules_with_no_eligible_fields_raise() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_create_rules = ["missing"]
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        UserAdmin()
+
+
+async def test_form_rules_outside_form_columns_raise() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_columns = ["name"]
+        form_create_rules = ["id"]
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        UserAdmin()
+
+
+async def test_form_rules_attribute_key_not_on_model_raises() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_create_rules = [Address.user_id]
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        UserAdmin()
+
+
+async def test_form_edit_rules_with_no_eligible_fields_raise() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_edit_rules = ["missing"]
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        UserAdmin()
+
+
+async def test_scaffold_form_rejects_invalid_direct_rules() -> None:
+    class UserAdmin(ModelView, model=User):
+        pass
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        await model_view.scaffold_form(["missing"])
+
+
+async def test_form_rules_keep_wtforms_reserved_names() -> None:
+    class ReservedNameAdmin(ModelView, model=ReservedName):
+        form_create_rules = ["name", "data"]
+
+    model_view = ReservedNameAdmin()
+    model_view.session_maker = session_maker
+    form = await model_view.scaffold_form(model_view._form_create_rules)
+
+    assert list(form()._fields) == ["name", "data_"]
+
+
+async def test_custom_form_is_not_affected_by_rules() -> None:
+    class CustomForm(Form):
+        name = StringField()
+
+    class UserAdmin(ModelView, model=User):
+        form = CustomForm
+        form_create_rules = ["missing"]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+    form = await model_view.scaffold_form(model_view._form_create_rules)
+
+    assert form is CustomForm
 
 
 def test_export_columns_default() -> None:

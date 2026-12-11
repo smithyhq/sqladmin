@@ -539,6 +539,7 @@ def test_delete_endpoint_not_found_response(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert "error=404%3A+Object+not+found" in response.text
+    assert response.headers["HX-Redirect"] == response.text
 
     with session_maker() as s:
         assert s.query(User).count() == 0
@@ -556,6 +557,8 @@ def test_delete_endpoint(client: TestClient) -> None:
     response = client.delete("/admin/user/delete?pks=1")
 
     assert response.status_code == 200
+    assert response.text == "http://testserver/admin/user/list"
+    assert response.headers["HX-Redirect"] == response.text
 
     with session_maker() as s:
         assert s.query(User).count() == 0

@@ -610,6 +610,7 @@ async def test_delete_endpoint_not_found_response(client: AsyncClient) -> None:
 
     assert response.status_code == 200
     assert "error=404%3A+Object+not+found" in response.text
+    assert response.headers["HX-Redirect"] == response.text
 
     stmt = select(func.count(User.id))
     async with session_maker() as s:
@@ -633,6 +634,8 @@ async def test_delete_endpoint(client: AsyncClient) -> None:
     response = await client.delete("/admin/user/delete?pks=1")
 
     assert response.status_code == 200
+    assert response.text == "http://testserver/admin/user/list"
+    assert response.headers["HX-Redirect"] == response.text
 
     async with session_maker() as s:
         result = await s.execute(stmt)

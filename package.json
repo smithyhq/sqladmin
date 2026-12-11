@@ -1,0 +1,9 @@
+{
+  "name": "sqladmin-vendor",
+  "private": true,
+  "description": "Front-end libraries vendored into sqladmin/statics/vendor by scripts/vendor.sh. Not published.",
+  "license": "BSD-3-Clause",
+  "dependencies": {
+    "htmx.org": "4.0.2"
+  }
+}

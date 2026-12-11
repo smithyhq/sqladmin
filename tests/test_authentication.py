@@ -458,3 +458,70 @@ def test_sync_function_under_login_required_decorator():
         response = client.get("/admin/")
         assert response.status_code == 200
         assert response.text == '{"status":"ok"}'
+
+
+def test_htmx_request_without_session_gets_hx_redirect(client: TestClient) -> None:
+    response = client.delete(
+        "/admin/movie/delete?pks=1",
+        headers={"HX-Request": "true"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 200
+    assert response.headers["HX-Redirect"] == "http://testserver/admin/login"
+
+
+def test_htmx_request_when_authenticate_returns_false() -> None:
+    class FalseBackend(CustomBackend):
+        async def authenticate(self, request: Request) -> bool:
+            return "token" in request.session
+
+    app = Starlette()
+    admin = Admin(
+        app=app, engine=engine, authentication_backend=FalseBackend("sqladmin")
+    )
+    admin.add_model_view(MovieAdmin)
+
+    with TestClient(app=app, base_url="http://testserver") as client:
+        response = client.delete(
+            "/admin/movie/delete?pks=1",
+            headers={"HX-Request": "true"},
+            follow_redirects=False,
+        )
+
+    assert response.status_code == 200
+    assert response.headers["HX-Redirect"] == "http://testserver/admin/login"
+
+
+def test_request_without_htmx_header_still_gets_302(client: TestClient) -> None:
+    response = client.delete("/admin/movie/delete?pks=1", follow_redirects=False)
+
+    assert response.status_code == 302
+    assert response.headers["location"] == "http://testserver/admin/login"
+    assert "HX-Redirect" not in response.headers
+
+
+def test_htmx_redirect_keeps_the_backend_response_headers() -> None:
+    class CookieBackend(CustomBackend):
+        async def authenticate(self, request: Request) -> RedirectResponse:
+            response = RedirectResponse(request.url_for("admin:login"), 302)
+            response.set_cookie("oauth_state", "abc")
+            return response
+
+    app = Starlette()
+    admin = Admin(
+        app=app, engine=engine, authentication_backend=CookieBackend("sqladmin")
+    )
+    admin.add_model_view(MovieAdmin)
+
+    with TestClient(app=app, base_url="http://testserver") as client:
+        response = client.delete(
+            "/admin/movie/delete?pks=1",
+            headers={"HX-Request": "true"},
+            follow_redirects=False,
+        )
+
+    assert response.status_code == 200
+    assert response.headers["HX-Redirect"] == "http://testserver/admin/login"
+    assert "location" not in response.headers
+    assert response.cookies["oauth_state"] == "abc"

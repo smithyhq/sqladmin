@@ -6,6 +6,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Upgrade notes
+
+* **Form rules are validated at startup**: a non-empty `form_rules`,
+  `form_create_rules`, or `form_edit_rules` that matches no eligible form field
+  now raises `ImproperlyConfigured` when the view is initialized, instead of
+  falling back to showing all fields
+  ([#1171](https://github.com/smithyhq/sqladmin/pull/1171)).
+* **Custom `scaffold_form()` overrides**: views that override `scaffold_form()`
+  without calling `super()` and keep `form_*_rules` naming fields that exist
+  only on their custom form now fail at startup. Configured rules are validated
+  during `ModelView.__init__`; validation is skipped when `form` is set.
+
 ## Version [0.33.0](https://github.com/smithyhq/sqladmin/releases/tag/0.33.0): 2026-12-05
 
 ### Upgrade notes

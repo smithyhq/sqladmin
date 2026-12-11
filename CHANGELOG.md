@@ -6,6 +6,58 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Version [0.33.0](https://github.com/smithyhq/sqladmin/releases/tag/0.33.0): 2026-12-05
+
+### Upgrade notes
+
+* **`on_model_change` data on edit**: if a file input is left empty and the record already has a stored file, that field is no longer in `data`. Hooks that read `data["<file_field>"]` on update should handle the key being missing ([#1151](https://github.com/smithyhq/sqladmin/pull/1151)).
+* **Nullable string columns with `FileField`**: an empty input is now passed through as an empty upload. To support clearing the file, handle `<field>_checkbox` in `on_model_change`. See "Working with files" in the docs ([#1170](https://github.com/smithyhq/sqladmin/pull/1170)).
+* **Internal API**: `Admin._handle_form_data` now returns `(form_data, stored_file_keys)`, and `ModelView._list_relations` / `_details_relations` were removed. This only matters if you override these private members.
+
+### Added
+
+* feat(i18n): add French translation by @azmeuk in [#1178](https://github.com/smithyhq/sqladmin/pull/1178)
+
+### Changed
+
+* Depend on `sqlalchemy[asyncio]`, which is what installs greenlet by @Nappuccino-tlg in [#1144](https://github.com/smithyhq/sqladmin/pull/1144)
+
+### Fixed
+
+#### Models & views
+
+* Falsy enum members (e.g. an `IntEnum` with value `0`) now show their name in list, detail and export instead of the raw member, by @aliassar in [#1177](https://github.com/smithyhq/sqladmin/pull/1177)
+* Relationships on dotted list/detail/export columns are eager-loaded, by @MaciejZiel in [#1173](https://github.com/smithyhq/sqladmin/pull/1173)
+* The edit page's ajax to-many query no longer uses `SELECT DISTINCT`, which failed on PostgreSQL when the related model had a `json` column, by @Rahul-cs50 in [#1169](https://github.com/smithyhq/sqladmin/pull/1169)
+* `form_ajax_refs` on self-referential or joined-inheritance relationships no longer causes a 500 on the edit page, because the target is now aliased, by @sinnercode228 in [#1150](https://github.com/smithyhq/sqladmin/pull/1150)
+
+#### File uploads
+
+* An edit that leaves the file input empty keeps the stored file untouched, and Save as new copies it, by @DylanMerigaud in [#1151](https://github.com/smithyhq/sqladmin/pull/1151)
+* An empty file input is passed through when the column holds a path rather than a stored file, by @jonadaly in [#1170](https://github.com/smithyhq/sqladmin/pull/1170)
+
+#### CSV import
+
+* JSON and ARRAY columns are parsed, and Decimal precision is kept inside JSON arrays, by @DarthTigerson in [#1164](https://github.com/smithyhq/sqladmin/pull/1164)
+* Invalid Numeric values are reported as row errors instead of crashing the import, by @moneebullah25 in [#1156](https://github.com/smithyhq/sqladmin/pull/1156)
+* Line breaks inside quoted cells are kept, and errors point to the first physical line of the record, by @moneebullah25 in [#1155](https://github.com/smithyhq/sqladmin/pull/1155)
+* Enum columns accept member names as well as values, by @moneebullah25 in [#1159](https://github.com/smithyhq/sqladmin/pull/1159)
+
+### New Contributors
+
+* @azmeuk made their first contribution in [#1178](https://github.com/smithyhq/sqladmin/pull/1178)
+* @aliassar made their first contribution in [#1177](https://github.com/smithyhq/sqladmin/pull/1177)
+* @MaciejZiel made their first contribution in [#1173](https://github.com/smithyhq/sqladmin/pull/1173)
+* @jonadaly made their first contribution in [#1170](https://github.com/smithyhq/sqladmin/pull/1170)
+* @Rahul-cs50 made their first contribution in [#1169](https://github.com/smithyhq/sqladmin/pull/1169)
+* @DarthTigerson made their first contribution in [#1164](https://github.com/smithyhq/sqladmin/pull/1164)
+* @Nappuccino-tlg made their first contribution in [#1144](https://github.com/smithyhq/sqladmin/pull/1144)
+* @moneebullah25 made their first contribution in [#1156](https://github.com/smithyhq/sqladmin/pull/1156)
+* @DylanMerigaud made their first contribution in [#1151](https://github.com/smithyhq/sqladmin/pull/1151)
+* @sinnercode228 made their first contribution in [#1150](https://github.com/smithyhq/sqladmin/pull/1150)
+
+**Full Changelog**: [0.32.0...0.33.0](https://github.com/smithyhq/sqladmin/compare/0.32.0...0.33.0)
+
 ## Version [0.32.0](https://github.com/smithyhq/sqladmin/releases/tag/0.32.0): 2026-09-21
 
 ### Added

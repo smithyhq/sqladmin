@@ -709,7 +709,7 @@ async def test_model_property_in_columns() -> None:
     assert await UserAdmin().get_prop_value(user, "name_with_id") == "batman - 1"
 
 
-def test_sort_query_default_sort_pk_attribute_name() -> None:
+def test_pk_attribute_name_differs_from_column_name() -> None:
     class Item(Base):
         __tablename__ = "items_pk_attr"
 

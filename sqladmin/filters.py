@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     Text,
 )
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.sql.expression import Select, select
 from sqlalchemy.sql.sqltypes import TypeEngine, _Binary
 from starlette.requests import Request
@@ -70,11 +71,6 @@ def get_column_obj(column: MODEL_ATTR, model: Any = None) -> Any:
             raise ValueError("model is required for string column filters")
         return getattr(model, column)
     return column
-
-
-def get_foreign_column_name(column_obj: Any) -> str:
-    fk = next(iter(column_obj.foreign_keys))
-    return fk.column.name
 
 
 def get_model_from_column(column: Any) -> Any:
@@ -256,7 +252,12 @@ class ForeignKeyFilter:
             )
         if not self.foreign_model:
             self.foreign_model = get_model_from_column(foreign_display_field_obj)
-        foreign_model_key_name = get_foreign_column_name(foreign_key_obj)
+        foreign_column = next(iter(foreign_key_obj.foreign_keys)).column
+        foreign_model_key_name = (
+            sa_inspect(self.foreign_model)
+            .mapper.get_property_by_column(foreign_column)
+            .key
+        )
         foreign_model_key_obj = getattr(self.foreign_model, foreign_model_key_name)
 
         return [("__all", "All")] + [

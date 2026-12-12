@@ -853,6 +853,9 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
     def __init__(self) -> None:
         self._mapper = inspect(self.model)
+        self._pk_attr_names = [
+            self._mapper.get_property_by_column(pk).key for pk in self.pk_columns
+        ]
         self._prop_names = [attr.key for attr in self._mapper.attrs]
         self._relations = [
             getattr(self.model, relation.key) for relation in self._mapper.relationships
@@ -1006,10 +1009,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
             return [(self.column_default_sort, False)]
 
-        return [
-            (self._mapper.get_property_by_column(pk).key, False)
-            for pk in self.pk_columns
-        ]
+        return [(name, False) for name in self._pk_attr_names]
 
     def _default_formatter(self, value: Any) -> Any:
         value_class = type(value)
@@ -1221,9 +1221,10 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
                     )
                     result[name] = await self._run_query(stmt)
                 else:
-                    fk_value = getattr(
-                        obj, relation.local_remote_pairs[0][0].name, None
-                    )
+                    fk_attr = self._mapper.get_property_by_column(
+                        relation.local_remote_pairs[0][0]
+                    ).key
+                    fk_value = getattr(obj, fk_attr, None)
                     if fk_value is not None:
                         target_pk = get_primary_keys(target)[0]
                         stmt = select(target).where(target_pk == fk_value)
@@ -1382,9 +1383,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         return self._build_column_list(
             include=column_list,
             exclude=column_exclude_list,
-            defaults=[
-                self._mapper.get_property_by_column(pk).key for pk in self.pk_columns
-            ],
+            defaults=list(self._pk_attr_names),
         )
 
     def get_details_columns(self) -> builtins.list[str]:

@@ -72,7 +72,8 @@ class Query:
         pk_value = dict(zip(pks, values))
 
         for fk, pk in relation.local_remote_pairs or []:
-            setattr(obj, fk.name, pk_value[pk])  # type: ignore[index]
+            fk_attr = relation.parent.get_property_by_column(fk).key
+            setattr(obj, fk_attr, pk_value[pk])  # type: ignore[index]
 
         return obj
 

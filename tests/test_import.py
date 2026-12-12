@@ -74,6 +74,19 @@ class ImportPost(Base):
     tags = relationship("ImportTag")
 
 
+class ImportRenamedWidget(Base):
+    __tablename__ = "import_renamed_widget_validate"
+
+    id_ = Column("id", Integer, primary_key=True)
+    profile_id_ = Column(
+        "profile_id", Integer, ForeignKey("import_profile_validate.id")
+    )
+
+
+class ImportRenamedWidgetAdmin(ModelView, model=ImportRenamedWidget):
+    column_import_list = [ImportRenamedWidget.profile_id_]
+
+
 class ImportUserAdmin(ModelView, model=ImportUser):
     column_import_list = [ImportUser.name, ImportUser.status]
 
@@ -303,3 +316,14 @@ async def test_validate_import_row_defaults_non_nullable_column_from_form():
     )
     assert errors == {}
     assert merged == {"profile_id": 1, "active": False}
+
+
+@pytest.mark.anyio
+async def test_validate_foreign_key_values_uses_attribute_key() -> None:
+    model_view = _model_view(ImportRenamedWidgetAdmin)
+    result = await validate_foreign_key_values(model_view, {"profile_id_": "999"}, {})
+    assert result == {
+        "profile_id_": [
+            "Referenced value does not exist for import_profile_validate.id."
+        ]
+    }

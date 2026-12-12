@@ -40,7 +40,6 @@ __all__ = [
     "Select2TagsField",
     "file_display_formatter",
     "BooleanField",
-    "FileField",
     "UuidField",
     "TextAreaField",
     "TimezoneAwareDateTimeField",
@@ -514,7 +513,7 @@ class CDNURLField(fields.StringField):
         super().__init__(label, validators=merged_validators, **kwargs)
 
 
-def file_display_formatter(obj: Any, prop: str, request: Any) -> Any:
+async def file_display_formatter(obj: Any, prop: str, request: Any) -> Any:
     """
     Optional column formatter for file columns (local path, StorageFile, or CDN URL).
 
@@ -542,7 +541,7 @@ def file_display_formatter(obj: Any, prop: str, request: Any) -> Any:
     identity = request.path_params["identity"]
     pk = get_object_identifier(obj)
 
-    if path and value_is_filepath(path):
+    if path and await value_is_filepath(path):
         preview_url = request.url_for(
             "admin:file_preview",
             identity=identity,

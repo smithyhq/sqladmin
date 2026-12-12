@@ -73,6 +73,7 @@ from sqladmin.i18n import (
 from sqladmin.models import BaseView, ModelView
 from sqladmin.secret import Secret
 from sqladmin.templating import Jinja2Templates
+from sqladmin.widgets import FileInputWidget
 
 __all__ = [
     "Admin",
@@ -944,6 +945,9 @@ class Admin(BaseAdminView):
         }
 
         if request.method == "GET":
+            await self._preload_stored_files(
+                request, model_view, model, context["form"]
+            )
             return await self.templates.TemplateResponse(
                 request, model_view.edit_template, context
             )
@@ -1226,6 +1230,38 @@ class Admin(BaseAdminView):
             else:
                 form_data.append((key, value))
         return FormData(form_data), stored_files
+
+    @staticmethod
+    async def _preload_stored_files(
+        request: Request, model_view: ModelView, obj: Any, form: Any
+    ) -> None:
+        """
+        Read the stored files that the edit form puts in its file inputs.
+
+        The content ends up in the page, so it is read only when the user may
+        also view the record's details, which is what the file preview and
+        download routes require. Reading happens in a worker thread, since a
+        storage may block, e.g. on a network call.
+        """
+
+        # Only fields with a stored value: a record without stored files costs
+        # neither the permission check nor a worker-thread hop.
+        file_fields = [
+            field
+            for field in form
+            if isinstance(field.widget, FileInputWidget) and field.data
+        ]
+        if not file_fields:
+            return
+        if not (
+            model_view.can_view_details
+            and await model_view.check_can_view_details(request, obj)
+        ):
+            return
+        for field in file_fields:
+            field.preload_content = await anyio.to_thread.run_sync(
+                field.widget.read_preload, field.data
+            )
 
     @staticmethod
     def _copy_stored_file(obj: Any, key: str) -> UploadFile:

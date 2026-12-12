@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 import pytest
+import wtforms
 from fastapi_storages import FileSystemStorage, StorageFile
 from fastapi_storages.integrations.sqlalchemy import FileType, ImageType
 from PIL import Image, UnidentifiedImageError
@@ -20,6 +21,7 @@ from wtforms.validators import ValidationError
 
 from sqladmin import Admin, ModelView
 from sqladmin.fields import FileField
+from sqladmin.widgets import FileInputWidget
 from tests.common import multipart
 from tests.common import sync_engine as engine
 
@@ -169,6 +171,16 @@ def test_create_form_fields(client: TestClient) -> None:
         '<input class="form-control" id="optional_file" name="optional_file" type="file">'  # noqa: E501
         in response.text
     )
+    # Both fields can be cleared; only the optional one can remove its file.
+    assert response.text.count('data-role="clear-file-input"') == 2
+    assert 'name="file_checkbox"' not in response.text
+    assert (
+        '<input type="hidden" id="optional_file_checkbox" '
+        'name="optional_file_checkbox" value="" autocomplete="off" '
+        'data-role="clear-file-flag">'
+    ) in response.text
+    # Nothing is stored yet, so nothing is preloaded.
+    assert "data-base64" not in response.text
 
 
 def test_create_form_post(client: TestClient) -> None:
@@ -231,9 +243,11 @@ def test_get_form_update(client: TestClient) -> None:
     response = client.get("/admin/user/edit/1")
 
     assert response.text.count("Currently:") == 2
-    assert '<input class="form-check-input" type="checkbox"' in response.text
+    assert response.text.count('data-role="clear-file-input"') == 2
+    assert 'name="optional_file_checkbox"' in response.text
+    # An empty input keeps the stored file, so it is not required.
     assert (
-        '<label class="form-check-label" for="optional_file_checkbox">Clear</label>'
+        '<input class="form-control" id="file" name="file" type="file">'
         in response.text
     )
 
@@ -242,7 +256,6 @@ def test_get_form_update(client: TestClient) -> None:
     response = client.get("/admin/user/edit/1")
 
     assert response.text.count("Currently:") == 1
-    assert response.text.count("checkbox") == 0
 
 
 def _create_user(client: TestClient) -> None:
@@ -674,3 +687,146 @@ def test_update_keeps_a_string_column_when_the_file_input_is_empty(
     assert response.status_code == 302
     with session_maker() as s:
         assert s.get(Photo, 1).path == path
+
+
+def test_edit_form_preloads_stored_files(client: TestClient) -> None:
+    files = {
+        "file": ("file.txt", b"abc"),
+        "optional_file": ("image.png", b"cdb"),
+    }
+    client.post("/admin/user/create", files=files)
+
+    response = client.get("/admin/user/edit/1")
+
+    assert (
+        'data-base64="YWJj" data-filename="file.txt" data-mimetype="text/plain"'
+        in response.text
+    )
+    assert (
+        'data-base64="Y2Ri" data-filename="image.png" data-mimetype="image/png"'
+        in response.text
+    )
+
+
+@pytest.mark.parametrize(
+    ("preload_max_size", "preloaded"),
+    [(len(CONTENT) - 1, 0), (len(CONTENT), 2), (0, 0)],
+    ids=["over-cap", "at-cap", "disabled"],
+)
+def test_edit_form_preloads_files_up_to_the_size_cap(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    preload_max_size: int,
+    preloaded: int,
+) -> None:
+    _create_user(client)
+    monkeypatch.setattr(FileInputWidget, "preload_max_size", preload_max_size)
+
+    response = client.get("/admin/user/edit/1")
+
+    assert response.status_code == 200
+    assert response.text.count("data-base64") == preloaded
+    # The path is always shown, and an empty input keeps the stored file.
+    assert response.text.count("Currently:") == 2
+
+
+def test_edit_form_does_not_preload_files_its_storage_cannot_open(
+    client: TestClient,
+) -> None:
+    _create_document(client)
+
+    response = client.get("/admin/document/edit/1")
+
+    assert response.status_code == 200
+    assert response.text.count("Currently:") == 2
+    assert response.text.count("data-base64") == 1
+    assert 'data-filename="remote_file.txt"' not in response.text
+
+
+def test_edit_form_does_not_preload_a_plain_path(client: TestClient) -> None:
+    with session_maker() as s:
+        s.add(Photo(path="pyproject.toml"))
+        s.commit()
+
+    response = client.get("/admin/photo/edit/1")
+
+    assert "Currently: pyproject.toml" in response.text
+    assert "data-base64" not in response.text
+
+
+@pytest.mark.parametrize(
+    "attribute",
+    ["can_view_details", "check_can_view_details"],
+)
+def test_edit_form_does_not_preload_files_the_user_may_not_view(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, attribute: str
+) -> None:
+    _create_user(client)
+    if attribute == "can_view_details":
+        monkeypatch.setattr(UserAdmin, "can_view_details", False)
+    else:
+
+        async def check_can_view_details(
+            self: UserAdmin, request: Request, model: Any
+        ) -> bool:
+            return False
+
+        monkeypatch.setattr(UserAdmin, "check_can_view_details", check_can_view_details)
+
+    response = client.get("/admin/user/edit/1")
+
+    assert response.status_code == 200
+    # The edit page does not leak what the preview routes would refuse.
+    assert "data-base64" not in response.text
+    assert response.text.count("Currently:") == 2
+
+
+def test_edit_form_survives_any_storage_error_while_preloading(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _create_user(client)
+
+    def broken_open(self: FileSystemStorage, name: str) -> BinaryIO:
+        raise RuntimeError("storage unavailable")
+
+    monkeypatch.setattr(FileSystemStorage, "open", broken_open)
+
+    response = client.get("/admin/user/edit/1")
+
+    assert response.status_code == 200
+    assert "data-base64" not in response.text
+    assert response.text.count("Currently:") == 2
+
+
+def test_edit_form_does_not_open_files_larger_than_the_cap(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    opened_files: list[BinaryIO],
+) -> None:
+    _create_user(client)
+    monkeypatch.setattr(FileInputWidget, "preload_max_size", len(CONTENT) - 1)
+
+    response = client.get("/admin/user/edit/1")
+
+    assert response.status_code == 200
+    assert "data-base64" not in response.text
+    assert opened_files == []
+
+
+def test_file_input_widget_does_not_read_the_stored_file(
+    opened_files: list[BinaryIO],
+) -> None:
+    # Rendering happens on the event loop: only the edit endpoint reads the
+    # file, in a worker thread, and sets it on the field.
+    storage = FileSystemStorage(".uploads")
+    stored = StorageFile(name="file.txt", storage=storage)
+
+    class Form(wtforms.Form):
+        file = FileField()
+
+    form = Form(data={"file": stored})
+    html = form.file()
+
+    assert "Currently:" in html
+    assert "data-base64" not in html
+    assert opened_files == []

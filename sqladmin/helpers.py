@@ -22,6 +22,7 @@ from typing import (
     get_origin,
 )
 
+import anyio
 from sqlalchemy import Column
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import types as sa_types
@@ -148,9 +149,9 @@ def is_http_url(value: Any) -> bool:
     return isinstance(value, str) and value.startswith(("http://", "https://"))
 
 
-def value_is_filepath(value: Any) -> bool:
-    """Check if a value is a filepath."""
-    return isinstance(value, str) and os.path.isfile(value)
+async def value_is_filepath(value: Any) -> bool:
+    """Check if a value is a filepath, off the event loop."""
+    return isinstance(value, str) and await anyio.Path(value).is_file()
 
 
 def resolve_storage_path(value: Any) -> str | None:
@@ -181,12 +182,16 @@ def validate_servable_file_path(path: str, allowed_roots: Sequence[Path]) -> Pat
     if "\x00" in path:
         raise ValueError("Invalid path")
 
+    # No storage root means no directory to serve from, e.g. a plain String
+    # column: never fall back to the working directory.
+    if not allowed_roots:
+        raise ValueError("File path not allowed")
+
     resolved = Path(path).expanduser().resolve()
     if not resolved.is_file():
         raise ValueError("File not found")
 
-    roots = list(allowed_roots) or [Path.cwd().resolve()]
-    for root in roots:
+    for root in allowed_roots:
         root_resolved = Path(root).expanduser().resolve()
         try:
             resolved.relative_to(root_resolved)

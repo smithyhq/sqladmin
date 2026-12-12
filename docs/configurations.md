@@ -718,7 +718,8 @@ submitted values and status 400, and nothing is saved.
 
     Raise it from `on_model_change` only. `after_model_change` runs after the
     database commit, so raising it there is treated as a programming error: it
-    is re-raised as a `TypeError` and the messages are not shown on the form.
+    is re-raised as `ImproperlyConfigured` and the request fails with a server
+    error. The change is not rolled back.
 
 !!! note
 

@@ -1483,7 +1483,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         * ``Response`` -- return a custom Starlette ``Response`` directly.
 
         Do not raise ``ModelValidationError`` here: the change is already
-        committed, so it is turned into a ``TypeError``.
+        committed, so it is turned into ``ImproperlyConfigured``.
         """
 
     async def list_context(self, request: Request) -> dict[str, Any]:

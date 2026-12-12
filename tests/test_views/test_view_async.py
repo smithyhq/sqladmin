@@ -27,7 +27,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 
 from sqladmin import Admin, ModelView
-from sqladmin.exceptions import ModelValidationError
+from sqladmin.exceptions import ImproperlyConfigured, ModelValidationError
 from tests.common import async_engine as engine
 
 pytestmark = pytest.mark.anyio
@@ -2472,11 +2472,14 @@ async def test_model_validation_error_cases(
 
 
 async def test_model_validation_error_after_model_change(client: AsyncClient) -> None:
-    """Raised after the commit: a programming error, not a validation message."""
-    response = await client.post(
-        "/admin/async-validation/create", data={"name": "after"}
-    )
+    """Raised after the commit: a programming error, and the row stays saved."""
+    with pytest.raises(ImproperlyConfigured, match="Raised after commit"):
+        await client.post("/admin/async-validation/create", data={"name": "after"})
 
-    assert response.status_code == 400, response.content
-    assert b"can only be raised from on_model_change" in response.content
-    assert b"Raised after commit" not in response.content
+    async with session_maker() as session:
+        obj = (
+            await session.execute(
+                select(AsyncValidation).where(AsyncValidation.name == "after")
+            )
+        ).scalar_one_or_none()
+    assert obj is not None

@@ -25,7 +25,7 @@ from starlette.requests import Request
 from starlette.testclient import TestClient
 
 from sqladmin import Admin, ModelView
-from sqladmin.exceptions import ModelValidationError
+from sqladmin.exceptions import ImproperlyConfigured, ModelValidationError
 from tests.common import sync_engine as engine
 
 Base = declarative_base()
@@ -2226,9 +2226,12 @@ def test_model_validation_error_cases(
 
 
 def test_model_validation_error_after_model_change(client: TestClient) -> None:
-    """Raised after the commit: a programming error, not a validation message."""
-    response = client.post("/admin/sync-validation/create", data={"name": "after"})
+    """Raised after the commit: a programming error, and the row stays saved."""
+    with pytest.raises(ImproperlyConfigured, match="Raised after commit"):
+        client.post("/admin/sync-validation/create", data={"name": "after"})
 
-    assert response.status_code == 400, response.content
-    assert b"can only be raised from on_model_change" in response.content
-    assert b"Raised after commit" not in response.content
+    with session_maker() as session:
+        obj = session.execute(
+            select(SyncValidation).where(SyncValidation.name == "after")
+        ).scalar_one_or_none()
+    assert obj is not None

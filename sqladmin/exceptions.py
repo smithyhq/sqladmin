@@ -33,7 +33,7 @@ class ModelValidationError(SQLAdminException):
 
     Only valid in ``on_model_change``, which runs before the database commit.
     Raising it from ``after_model_change`` is a programming error: the change
-    is already committed, so it is re-raised as a ``TypeError``.
+    is already committed, so it is re-raised as ``ImproperlyConfigured``.
     """
 
     def __init__(self, *form_errors: str, **field_errors: str) -> None:

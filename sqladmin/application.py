@@ -53,7 +53,11 @@ from sqladmin.authorization import (
     custom_action,
 )
 from sqladmin.editors import collect_form_media
-from sqladmin.exceptions import ModelValidationError, NewUploadRequired
+from sqladmin.exceptions import (
+    ImproperlyConfigured,
+    ModelValidationError,
+    NewUploadRequired,
+)
 from sqladmin.flash import get_flashed_messages
 from sqladmin.forms import (
     WTFORMS_ATTRS,
@@ -929,6 +933,10 @@ class Admin(BaseAdminView):
             return await self._model_validation_error_response(
                 request, context, form, exc, model_view.create_template
             )
+        except ImproperlyConfigured:
+            # A programming error (the change may already be committed):
+            # don't re-render the form as if nothing was saved.
+            raise
         except Exception as e:
             logger.exception(e)
             context["error"] = str(e)
@@ -1028,6 +1036,10 @@ class Admin(BaseAdminView):
             return await self._model_validation_error_response(
                 request, context, form, exc, model_view.edit_template
             )
+        except ImproperlyConfigured:
+            # A programming error (the change may already be committed):
+            # don't re-render the form as if nothing was saved.
+            raise
         except Exception as e:
             if isinstance(e, NewUploadRequired):
                 logger.info(e)

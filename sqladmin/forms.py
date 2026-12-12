@@ -66,6 +66,7 @@ from sqladmin.helpers import (
     is_async_session_maker,
     is_relationship,
 )
+from sqladmin.i18n import gettext
 
 
 class Validator(Protocol):
@@ -85,10 +86,10 @@ class ConverterCallable(Protocol):
 
 T_CC = TypeVar("T_CC", bound=ConverterCallable)
 
+logger = logging.getLogger(__name__)
+
 _WTFORMS_PRIVATE_ATTRS = {"data", "errors", "process", "validate", "populate_obj"}
 WTFORMS_ATTRS = {key: key + "_" for key in _WTFORMS_PRIVATE_ATTRS}
-
-logger = logging.getLogger(__name__)
 WTFORMS_ATTRS_REVERSED = {v: k for k, v in WTFORMS_ATTRS.items()}
 
 
@@ -767,6 +768,6 @@ def apply_model_validation_error(form: Form, exc: ModelValidationError) -> None:
         field.errors = [*field.errors, error]
 
     if not form_errors and not exc.field_errors:
-        form_errors.append("Validation error")
+        form_errors.append(gettext("Validation error"))
 
     form.form_errors = [*form.form_errors, *form_errors]

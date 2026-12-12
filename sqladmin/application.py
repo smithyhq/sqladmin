@@ -55,7 +55,11 @@ from sqladmin.authorization import (
 from sqladmin.editors import collect_form_media
 from sqladmin.exceptions import ModelValidationError, NewUploadRequired
 from sqladmin.flash import get_flashed_messages
-from sqladmin.forms import WTFORMS_ATTRS, WTFORMS_ATTRS_REVERSED
+from sqladmin.forms import (
+    WTFORMS_ATTRS,
+    WTFORMS_ATTRS_REVERSED,
+    apply_model_validation_error,
+)
 from sqladmin.helpers import (
     get_object_identifier,
     is_async_session_maker,
@@ -838,9 +842,13 @@ class Admin(BaseAdminView):
         template: str,
     ) -> Response:
         """Re-render the create or edit form with the messages of ``exc``."""
-        exc.enrich_form(form)
-        if form.form_errors:
-            context["error"] = "\n".join(str(e) for e in form.form_errors)
+        apply_model_validation_error(form, exc)
+        messages = [str(e) for e in form.form_errors]
+        if exc.field_errors and not messages:
+            # Field errors may be off-screen on a long form: say so at the top.
+            messages.append(gettext("Please correct the errors below."))
+        if messages:
+            context["error"] = "\n".join(messages)
         return await self.templates.TemplateResponse(
             request,
             template,

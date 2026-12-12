@@ -1,10 +1,3 @@
-from logging import getLogger
-
-from wtforms import Form
-
-logger = getLogger(__name__)
-
-
 class SQLAdminException(Exception):
     pass
 
@@ -38,9 +31,9 @@ class ModelValidationError(SQLAdminException):
     Do not confuse it with ``wtforms.ValidationError``, which is meant for
     form field validators and is not handled by this hook.
 
-    Only meaningful in ``on_model_change``: it runs before the database
-    commit. ``after_model_change`` runs after the commit, so raising it there
-    still shows the messages, but the row is already saved.
+    Only valid in ``on_model_change``, which runs before the database commit.
+    Raising it from ``after_model_change`` is a programming error: the change
+    is already committed, so it is re-raised as a ``TypeError``.
     """
 
     def __init__(self, *form_errors: str, **field_errors: str) -> None:
@@ -50,34 +43,6 @@ class ModelValidationError(SQLAdminException):
         )
         self.form_errors = form_errors
         self.field_errors = field_errors
-
-    def enrich_form(self, form: Form) -> None:
-        """Add the stored messages to ``form``.
-
-        Field-level messages go to the matching field's ``errors``. Model
-        attribute names that WTForms reserves (``data``, ``errors`` and so on)
-        are looked up under their renamed form field (``data_``). Messages for
-        names that match no field are added to ``form.form_errors``.
-        """
-        # Imported here: sqladmin.forms imports from this module.
-        from sqladmin.forms import WTFORMS_ATTRS
-
-        form_errors = list(self.form_errors)
-        for field_name, error in self.field_errors.items():
-            form_field_name = WTFORMS_ATTRS.get(field_name, field_name)
-            if form_field_name not in form:
-                logger.warning(
-                    "ModelValidationError: no form field named %r", field_name
-                )
-                form_errors.append(f"{field_name}: {error}")
-                continue
-            field = form[form_field_name]
-            field.errors = [*field.errors, error]
-
-        if not form_errors and not self.field_errors:
-            form_errors.append("Validation error")
-
-        form.form_errors = [*form.form_errors, *form_errors]
 
 
 class ImproperlyConfigured(SQLAdminException, ValueError):

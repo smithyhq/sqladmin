@@ -1466,6 +1466,9 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
     ) -> None:
         """Perform some actions before a model is created or updated.
         By default does nothing.
+
+        Raise ``sqladmin.ModelValidationError`` here to reject the save and
+        show messages on the form. Nothing is written to the database.
         """
 
     async def after_model_change(
@@ -1478,6 +1481,9 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
         * ``None`` (default) -- redirect as usual.
         * ``Response`` -- return a custom Starlette ``Response`` directly.
+
+        Do not raise ``ModelValidationError`` here: the change is already
+        committed, so it is turned into a ``TypeError``.
         """
 
     async def list_context(self, request: Request) -> dict[str, Any]:

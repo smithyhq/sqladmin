@@ -2325,6 +2325,15 @@ async def test_validation_error(client: AsyncClient):
     assert response.status_code == 400, response.content
     assert b"This name is forbidden" in response.content
 
+    # Nothing was saved
+    async with session_maker() as session:
+        rejected = (
+            await session.execute(
+                select(AsyncValidation).where(AsyncValidation.name == "invalid")
+            )
+        ).scalar_one_or_none()
+    assert rejected is None
+
     # Test creation with valid data
     response = await client.post(
         "/admin/async-validation/create",
@@ -2347,6 +2356,15 @@ async def test_validation_error(client: AsyncClient):
 
     assert response.status_code == 400, response.content
     assert b"This name is forbidden" in response.content
+
+    # The row is unchanged
+    async with session_maker() as session:
+        unchanged = (
+            await session.execute(
+                select(AsyncValidation).where(AsyncValidation.id == 9999)
+            )
+        ).scalar_one()
+    assert unchanged.name == "original"
 
     # Test edit with valid data
     response = await client.post(
@@ -2406,10 +2424,18 @@ MODEL_VALIDATION_CASES = [
     pytest.param(
         "mixed",
         [
-            b'role="alert" style="white-space: pre-line">Cross-field check failed<',
+            b'alert-preline" role="alert">Cross-field check failed<',
             b'<div class="invalid-feedback">This name is forbidden</div>',
         ],
         id="form-and-field",
+    ),
+    pytest.param(
+        "invalid",
+        [
+            b"Please correct the errors below.",
+            b'<div class="invalid-feedback">This name is forbidden</div>',
+        ],
+        id="field-only-summary",
     ),
     pytest.param(
         "datacol",
@@ -2446,18 +2472,11 @@ async def test_model_validation_error_cases(
 
 
 async def test_model_validation_error_after_model_change(client: AsyncClient) -> None:
-    """Raised after the commit: the messages show, but the row is saved."""
+    """Raised after the commit: a programming error, not a validation message."""
     response = await client.post(
         "/admin/async-validation/create", data={"name": "after"}
     )
 
     assert response.status_code == 400, response.content
-    assert b"Raised after commit" in response.content
-
-    async with session_maker() as session:
-        obj = (
-            await session.execute(
-                select(AsyncValidation).where(AsyncValidation.name == "after")
-            )
-        ).scalar_one_or_none()
-    assert obj is not None
+    assert b"can only be raised from on_model_change" in response.content
+    assert b"Raised after commit" not in response.content

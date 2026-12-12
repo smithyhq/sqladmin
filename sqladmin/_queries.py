@@ -12,6 +12,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from sqladmin._types import MODEL_PROPERTY
+from sqladmin.exceptions import ModelValidationError
 from sqladmin.helpers import (
     get_column_python_type,
     get_direction,
@@ -138,6 +139,14 @@ class Query:
         return obj
 
     @staticmethod
+    def _reject_after_commit_validation(exc: ModelValidationError) -> TypeError:
+        return TypeError(
+            "ModelValidationError can only be raised from on_model_change; "
+            "after_model_change runs after the commit, so the change is "
+            "already saved."
+        )
+
+    @staticmethod
     def _store_after_change_response(request: Request, result: Any) -> None:
         if result is None:
             return
@@ -158,9 +167,12 @@ class Query:
             )
             obj = self._set_attributes_sync(session, obj, data)
             session.commit()
-            after_result = anyio.from_thread.run(
-                self.model_view.after_model_change, data, obj, False, request
-            )
+            try:
+                after_result = anyio.from_thread.run(
+                    self.model_view.after_model_change, data, obj, False, request
+                )
+            except ModelValidationError as exc:
+                raise self._reject_after_commit_validation(exc) from exc
             self._store_after_change_response(request, after_result)
             return obj
 
@@ -178,9 +190,12 @@ class Query:
             await self.model_view.on_model_change(data, obj, False, request)
             obj = await self._set_attributes_async(session, obj, data)
             await session.commit()
-            after_result = await self.model_view.after_model_change(
-                data, obj, False, request
-            )
+            try:
+                after_result = await self.model_view.after_model_change(
+                    data, obj, False, request
+                )
+            except ModelValidationError as exc:
+                raise self._reject_after_commit_validation(exc) from exc
             self._store_after_change_response(request, after_result)
             return obj
 
@@ -230,9 +245,12 @@ class Query:
             obj = self._set_attributes_sync(session, obj, data)
             session.add(obj)
             session.commit()
-            after_result = anyio.from_thread.run(
-                self.model_view.after_model_change, data, obj, True, request
-            )
+            try:
+                after_result = anyio.from_thread.run(
+                    self.model_view.after_model_change, data, obj, True, request
+                )
+            except ModelValidationError as exc:
+                raise self._reject_after_commit_validation(exc) from exc
             self._store_after_change_response(request, after_result)
             return obj
 
@@ -244,9 +262,12 @@ class Query:
             obj = await self._set_attributes_async(session, obj, data)
             session.add(obj)
             await session.commit()
-            after_result = await self.model_view.after_model_change(
-                data, obj, True, request
-            )
+            try:
+                after_result = await self.model_view.after_model_change(
+                    data, obj, True, request
+                )
+            except ModelValidationError as exc:
+                raise self._reject_after_commit_validation(exc) from exc
             self._store_after_change_response(request, after_result)
             return obj
 

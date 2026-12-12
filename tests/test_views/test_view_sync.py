@@ -2068,6 +2068,15 @@ def test_validation_error(client: TestClient) -> None:
     assert response.status_code == 400, response.content
     assert b"This name is forbidden" in response.content
 
+    # Nothing was saved
+    with session_maker() as session:
+        rejected = (
+            session.execute(
+                select(SyncValidation).where(SyncValidation.name == "invalid")
+            )
+        ).scalar_one_or_none()
+    assert rejected is None
+
     # Test creation with valid data
     response = client.post(
         "/admin/sync-validation/create",
@@ -2096,6 +2105,13 @@ def test_validation_error(client: TestClient) -> None:
 
     assert response.status_code == 400, response.content
     assert b"This name is forbidden" in response.content
+
+    # The row is unchanged
+    with session_maker() as session:
+        unchanged = (
+            session.execute(select(SyncValidation).where(SyncValidation.id == 9999))
+        ).scalar_one()
+    assert unchanged.name == "original"
 
     # Test edit with valid data
     response = client.post(
@@ -2162,10 +2178,18 @@ MODEL_VALIDATION_CASES = [
     pytest.param(
         "mixed",
         [
-            b'role="alert" style="white-space: pre-line">Cross-field check failed<',
+            b'alert-preline" role="alert">Cross-field check failed<',
             b'<div class="invalid-feedback">This name is forbidden</div>',
         ],
         id="form-and-field",
+    ),
+    pytest.param(
+        "invalid",
+        [
+            b"Please correct the errors below.",
+            b'<div class="invalid-feedback">This name is forbidden</div>',
+        ],
+        id="field-only-summary",
     ),
     pytest.param(
         "datacol",
@@ -2202,14 +2226,9 @@ def test_model_validation_error_cases(
 
 
 def test_model_validation_error_after_model_change(client: TestClient) -> None:
-    """Raised after the commit: the messages show, but the row is saved."""
+    """Raised after the commit: a programming error, not a validation message."""
     response = client.post("/admin/sync-validation/create", data={"name": "after"})
 
     assert response.status_code == 400, response.content
-    assert b"Raised after commit" in response.content
-
-    with session_maker() as session:
-        obj = session.execute(
-            select(SyncValidation).where(SyncValidation.name == "after")
-        ).scalar_one_or_none()
-    assert obj is not None
+    assert b"can only be raised from on_model_change" in response.content
+    assert b"Raised after commit" not in response.content

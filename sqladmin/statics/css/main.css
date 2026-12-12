@@ -54,3 +54,7 @@
 .chars-count-label.warning {
   color: red;
 }
+
+.alert-preline {
+    white-space: pre-line;
+}

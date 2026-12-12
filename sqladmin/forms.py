@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import enum
 import inspect
+import logging
 from collections.abc import Callable, Sequence
 from typing import (
     Any,
@@ -40,7 +41,7 @@ from sqladmin._validators import (
     TimezoneValidator,
 )
 from sqladmin.ajax import QueryAjaxModelLoader
-from sqladmin.exceptions import NoConverterFound
+from sqladmin.exceptions import ModelValidationError, NoConverterFound
 from sqladmin.fields import (
     AjaxSelectField,
     AjaxSelectMultipleField,
@@ -86,6 +87,8 @@ T_CC = TypeVar("T_CC", bound=ConverterCallable)
 
 _WTFORMS_PRIVATE_ATTRS = {"data", "errors", "process", "validate", "populate_obj"}
 WTFORMS_ATTRS = {key: key + "_" for key in _WTFORMS_PRIVATE_ATTRS}
+
+logger = logging.getLogger(__name__)
 WTFORMS_ATTRS_REVERSED = {v: k for k, v in WTFORMS_ATTRS.items()}
 
 
@@ -743,3 +746,27 @@ async def get_model_form(
             field_dict[field_dict_key] = field
 
     return type(type_name, (form_class,), field_dict)
+
+
+def apply_model_validation_error(form: Form, exc: ModelValidationError) -> None:
+    """Add the messages of ``exc`` to ``form``.
+
+    Field-level messages go to the matching field's ``errors``. Model
+    attribute names that WTForms reserves (``data``, ``errors`` and so on)
+    are looked up under their renamed form field (``data_``). Messages for
+    names that match no field are added to ``form.form_errors``.
+    """
+    form_errors = list(exc.form_errors)
+    for field_name, error in exc.field_errors.items():
+        form_field_name = WTFORMS_ATTRS.get(field_name, field_name)
+        if form_field_name not in form:
+            logger.warning("ModelValidationError: no form field named %r", field_name)
+            form_errors.append(f"{field_name}: {error}")
+            continue
+        field = form[form_field_name]
+        field.errors = [*field.errors, error]
+
+    if not form_errors and not exc.field_errors:
+        form_errors.append("Validation error")
+
+    form.form_errors = [*form.form_errors, *form_errors]

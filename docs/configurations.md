@@ -676,20 +676,21 @@ after a successful create or edit:
 
 ### Rejecting a save with `ModelValidationError`
 
-Raise `sqladmin.exceptions.ModelValidationError` from `on_model_change` to stop a
+Raise `sqladmin.ModelValidationError` from `on_model_change` to stop a
 create or edit and show messages on the form. The form is shown again with the
 submitted values and status 400, and nothing is saved.
 
 - Positional arguments are form-level messages, shown above the form, one per line.
 - Keyword arguments map a model attribute name to a message shown under that field.
+  When only field messages are given, a short "Please correct the errors below."
+  is shown above the form.
   A name that matches no form field is shown above the form as `name: message`.
 - With no arguments, a generic `Validation error` is shown.
 
 !!! example
 
     ```python
-    from sqladmin import ModelView
-    from sqladmin.exceptions import ModelValidationError
+    from sqladmin import ModelValidationError, ModelView
 
 
     class UserAdmin(ModelView, model=User):
@@ -716,8 +717,8 @@ submitted values and status 400, and nothing is saved.
 !!! warning
 
     Raise it from `on_model_change` only. `after_model_change` runs after the
-    database commit, so raising it there still shows the messages, but the row
-    is already saved and the change is not rolled back.
+    database commit, so raising it there is treated as a programming error: it
+    is re-raised as a `TypeError` and the messages are not shown on the form.
 
 !!! note
 

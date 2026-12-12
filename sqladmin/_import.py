@@ -141,7 +141,7 @@ def validate_import_row(
                 row_errors.setdefault(field_name, []).extend(field_errors)
 
     validation_form = form_class(
-        build_import_form_row(row, merged_import_data, import_columns)
+        build_import_form_row(row, merged_import_data, import_columns, model)
     )
     if not validation_form.validate():
         for field_name, field_errors in validation_form.errors.items():
@@ -462,7 +462,8 @@ async def stream_import_response(
             }
         )
 
-        for line_number, row in enumerate(data, start=2):
+        for index, row in enumerate(data):
+            line_number = getattr(row, "line", index + 2)
             await anyio.sleep(0)
             if await request.is_disconnected():
                 return

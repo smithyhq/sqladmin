@@ -12,6 +12,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from sqladmin._types import MODEL_PROPERTY
+from sqladmin.exceptions import ImproperlyConfigured, ModelValidationError
 from sqladmin.helpers import (
     get_column_python_type,
     get_direction,
@@ -148,6 +149,38 @@ class Query:
             )
         request.state._sqladmin_after_change_response = result
 
+    @staticmethod
+    def _after_commit_validation_error(
+        exc: ModelValidationError,
+    ) -> ImproperlyConfigured:
+        return ImproperlyConfigured(
+            "ModelValidationError can only be raised from on_model_change; "
+            "after_model_change runs after the commit, so the change is already "
+            f"saved. Messages: {exc}"
+        )
+
+    def _after_change_sync(
+        self, data: dict[str, Any], obj: Any, is_created: bool, request: Request
+    ) -> None:
+        try:
+            result = anyio.from_thread.run(
+                self.model_view.after_model_change, data, obj, is_created, request
+            )
+        except ModelValidationError as exc:
+            raise self._after_commit_validation_error(exc) from exc
+        self._store_after_change_response(request, result)
+
+    async def _after_change_async(
+        self, data: dict[str, Any], obj: Any, is_created: bool, request: Request
+    ) -> None:
+        try:
+            result = await self.model_view.after_model_change(
+                data, obj, is_created, request
+            )
+        except ModelValidationError as exc:
+            raise self._after_commit_validation_error(exc) from exc
+        self._store_after_change_response(request, result)
+
     def _update_sync(self, pk: Any, data: dict[str, Any], request: Request) -> Any:
         stmt = self.model_view._stmt_by_identifier(pk)
 
@@ -158,10 +191,7 @@ class Query:
             )
             obj = self._set_attributes_sync(session, obj, data)
             session.commit()
-            after_result = anyio.from_thread.run(
-                self.model_view.after_model_change, data, obj, False, request
-            )
-            self._store_after_change_response(request, after_result)
+            self._after_change_sync(data, obj, False, request)
             return obj
 
     async def _update_async(
@@ -178,10 +208,7 @@ class Query:
             await self.model_view.on_model_change(data, obj, False, request)
             obj = await self._set_attributes_async(session, obj, data)
             await session.commit()
-            after_result = await self.model_view.after_model_change(
-                data, obj, False, request
-            )
-            self._store_after_change_response(request, after_result)
+            await self._after_change_async(data, obj, False, request)
             return obj
 
     def _get_delete_stmt(self, pk: str) -> Select:
@@ -230,10 +257,7 @@ class Query:
             obj = self._set_attributes_sync(session, obj, data)
             session.add(obj)
             session.commit()
-            after_result = anyio.from_thread.run(
-                self.model_view.after_model_change, data, obj, True, request
-            )
-            self._store_after_change_response(request, after_result)
+            self._after_change_sync(data, obj, True, request)
             return obj
 
     async def _insert_async(self, data: dict[str, Any], request: Request) -> Any:
@@ -244,10 +268,7 @@ class Query:
             obj = await self._set_attributes_async(session, obj, data)
             session.add(obj)
             await session.commit()
-            after_result = await self.model_view.after_model_change(
-                data, obj, True, request
-            )
-            self._store_after_change_response(request, after_result)
+            await self._after_change_async(data, obj, True, request)
             return obj
 
     async def delete(self, obj: Any, request: Request) -> None:

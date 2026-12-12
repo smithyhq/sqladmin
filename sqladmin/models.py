@@ -1687,11 +1687,14 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         """Join relationship paths and return the statement and target model.
 
         Navigates through a dotted relationship path (e.g. ``user.profile.role``)
-        and outer-joins each segment via its relationship attribute, which lets
+        and joins each segment via its relationship attribute, which lets
         SQLAlchemy pick the correct foreign key when a model has multiple
-        relationships to the same target. Paths are tracked to avoid duplicate
-        joins within a single call; SQLAlchemy itself dedupes joins on the same
-        relationship attribute across calls.
+        relationships to the same target. To-one segments are outer-joined so
+        rows without a related object are kept; to-many segments keep an inner
+        join, since an outer join there would repeat the parent row once per
+        child. Paths are tracked to avoid duplicate joins within a single call;
+        SQLAlchemy itself dedupes joins on the same relationship attribute
+        across calls.
         """
         model = self.model
         parts = field_path.split(".")
@@ -1703,12 +1706,50 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             next_model = relationship_attr.mapper.class_
 
             if current_path not in joined_paths:
-                stmt = stmt.outerjoin(relationship_attr)
+                if self._is_to_one(relationship_attr):
+                    stmt = stmt.outerjoin(relationship_attr)
+                else:
+                    stmt = stmt.join(relationship_attr)
                 joined_paths.add(current_path)
 
             model = next_model
 
         return stmt, model
+
+    @staticmethod
+    def _is_to_one(relationship_attr: Any) -> bool:
+        direction = get_direction(relationship_attr.property)
+        return direction in ("MANYTOONE", "ONETOONE")
+
+    def _path_has_to_many(self, field_path: str) -> bool:
+        """Return True if any relationship segment of the path is a collection."""
+        model = self.model
+        for part in field_path.split(".")[:-1]:
+            relationship_attr = getattr(model, part)
+            if not self._is_to_one(relationship_attr):
+                return True
+            model = relationship_attr.mapper.class_
+        return False
+
+    def _search_expression_any(
+        self, model: Any, parts: builtins.list[str], term: str
+    ) -> ClauseElement:
+        """Build an EXISTS-based search predicate for a relationship path.
+
+        Collections use ``rel.any(...)`` and to-one relationships use
+        ``rel.has(...)``, so the parent row is neither dropped when it has no
+        related object nor repeated once per matching child.
+        """
+        if len(parts) == 1:
+            return cast(getattr(model, parts[0]), String).ilike(f"%{term}%")
+
+        relationship_attr = getattr(model, parts[0])
+        inner = self._search_expression_any(
+            relationship_attr.mapper.class_, parts[1:], term
+        )
+        if relationship_attr.property.uselist:
+            return relationship_attr.any(inner)
+        return relationship_attr.has(inner)
 
     def search_query(self, stmt: Select, term: str) -> Select:
         """Specify the search query given the SQLAlchemy statement
@@ -1724,8 +1765,12 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         joined_paths: set[str] = set()
 
         for field in self._search_fields:
-            stmt, model = self._join_relationship_paths(stmt, field, joined_paths)
             parts = field.split(".")
+            if self._path_has_to_many(field):
+                expressions.append(self._search_expression_any(self.model, parts, term))
+                continue
+
+            stmt, model = self._join_relationship_paths(stmt, field, joined_paths)
             field_attr = getattr(model, parts[-1])
             expressions.append(cast(field_attr, String).ilike(f"%{term}%"))
 

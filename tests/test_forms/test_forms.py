@@ -420,6 +420,8 @@ async def test_model_form_float_columns() -> None:
     assert isinstance(fields["real"], FloatField)
     assert isinstance(fields["float_as_decimal"], DecimalField)
     assert isinstance(fields["amount"], DecimalField)
+    assert 'type="number"' in fields["ratio"]()
+    assert 'step="any"' in fields["ratio"]()
 
     form = Form(DummyData(ratio=["1.5"], precise=["2.25"], real=["3"]))
     assert form.data["ratio"] == 1.5

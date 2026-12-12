@@ -30,6 +30,7 @@ from wtforms import (
     StringField,
     TimeField,
     validators,
+    widgets,
 )
 from wtforms.fields.core import UnboundField
 
@@ -474,6 +475,7 @@ class ModelConverter(ModelConverterBase):
     ) -> UnboundField:
         if getattr(prop.columns[0].type, "asdecimal", False):
             return self.conv_decimal(model=model, prop=prop, kwargs=kwargs)
+        kwargs.setdefault("widget", widgets.NumberInput(step="any"))
         return FloatField(**kwargs)
 
     @converts("JSON", "JSONB")

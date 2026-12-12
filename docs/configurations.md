@@ -647,6 +647,32 @@ There are four methods you can override to achieve this:
 
 By default these methods do nothing.
 
+### Using the database session in hooks
+
+Each hook can also take a `session` keyword argument. It is the SQLAlchemy
+session (`Session` or `AsyncSession`) that sqladmin uses for the change. If the
+hook does not declare `session` or `**kwargs`, it is called without it, so
+existing overrides keep working.
+
+- In `on_model_change` and `on_model_delete` the session has not been committed
+  yet. Writes made through it are committed in the same transaction as the
+  main change.
+- `after_model_change` and `after_model_delete` run after the commit. Writes
+  made there need their own `commit()` and are not atomic with the main change.
+
+Use this session rather than opening a new one from `session_maker`. Objects
+that are already loaded in this session, such as `model` or its relationships,
+cannot be changed from a different session.
+
+!!! example
+
+    ```python
+    class UserAdmin(ModelView, model=User):
+        async def on_model_change(self, data, model, is_created, request, session):
+            # Same transaction as the create/update of `model`
+            session.add(AuditLog(action="change", user_name=data["name"]))
+    ```
+
 ### Controlling the response with `after_model_change`
 
 `after_model_change` can optionally return a value to control the HTTP response

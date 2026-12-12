@@ -2272,3 +2272,133 @@ async def test_hybrid_property_sql_expression() -> None:
     # Class-level access goes through _person_name_expression, which appends
     # " inplace"; the instance getter appends "Hybrid" instead.
     assert value == "Daniel inplace"
+
+
+async def test_model_hooks_receive_session() -> None:
+    calls: list[tuple[str, Any, bool]] = []
+
+    class SessionHookProductAdmin(ModelView, model=Product):
+        async def on_model_change(
+            self,
+            data: dict,
+            model: Any,
+            is_created: bool,
+            request: Request,
+            session: AsyncSession | None = None,
+        ) -> None:
+            calls.append(("on_change", session, model in session))
+            # Written through the hook session: committed with the main change.
+            session.add(Movie())
+
+        async def after_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            calls.append(("after_change", None, is_created))
+
+        async def on_model_delete(
+            self, model: Any, request: Request, **kwargs: Any
+        ) -> None:
+            session = kwargs["session"]
+            calls.append(("on_delete", session, model in session))
+            session.add(Movie())
+
+        async def after_model_delete(self, model: Any, request: Request) -> None:
+            calls.append(("after_delete", None, True))
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(SessionHookProductAdmin)
+
+    transport = ASGITransport(app=local_app)
+    async with AsyncClient(
+        transport=transport, base_url="http://testserver"
+    ) as local_client:
+        response = await local_client.post(
+            "/admin/product/create",
+            data={"name": "RAM", "price": "1", "is_sold": "y"},
+        )
+        assert response.status_code == 302
+
+        response = await local_client.post(
+            "/admin/product/edit/1",
+            data={"name": "RAM edited", "price": "2", "is_sold": "y"},
+        )
+        assert response.status_code == 302
+
+        response = await local_client.delete("/admin/product/delete?pks=1")
+        assert response.status_code == 200
+
+    assert [name for name, _, _ in calls] == [
+        "on_change",
+        "after_change",
+        "on_change",
+        "after_change",
+        "on_delete",
+        "after_delete",
+    ]
+    assert all(
+        isinstance(s, AsyncSession) for name, s, _ in calls if name.startswith("on")
+    )
+    # On edit and delete the loaded object belongs to the session passed in.
+    assert calls[2][2] is True
+    assert calls[4][2] is True
+
+    async with session_maker() as s:
+        assert (await s.execute(select(func.count(Movie.id)))).scalar_one() == 3
+        assert (await s.execute(select(func.count(Product.id)))).scalar_one() == 0
+
+
+async def test_after_model_hooks_receive_committed_session() -> None:
+    calls: list[str] = []
+
+    class AfterSessionProductAdmin(ModelView, model=Product):
+        async def on_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            calls.append("on_change")
+
+        async def after_model_change(
+            self,
+            data: dict,
+            model: Any,
+            is_created: bool,
+            request: Request,
+            session: AsyncSession | None = None,
+        ) -> None:
+            assert isinstance(session, AsyncSession)
+            calls.append("after_change")
+            # The main change is already committed; this write needs its own.
+            session.add(Movie())
+            await session.commit()
+
+        async def on_model_delete(self, model: Any, request: Request) -> None:
+            calls.append("on_delete")
+
+        async def after_model_delete(
+            self, model: Any, request: Request, session: AsyncSession | None = None
+        ) -> None:
+            assert isinstance(session, AsyncSession)
+            calls.append("after_delete")
+            session.add(Movie())
+            await session.commit()
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(AfterSessionProductAdmin)
+
+    transport = ASGITransport(app=local_app)
+    async with AsyncClient(
+        transport=transport, base_url="http://testserver"
+    ) as local_client:
+        response = await local_client.post(
+            "/admin/product/create",
+            data={"name": "RAM", "price": "1", "is_sold": "y"},
+        )
+        assert response.status_code == 302
+
+        response = await local_client.delete("/admin/product/delete?pks=1")
+        assert response.status_code == 200
+
+    assert calls == ["on_change", "after_change", "on_delete", "after_delete"]
+    async with session_maker() as s:
+        assert (await s.execute(select(func.count(Movie.id)))).scalar_one() == 2

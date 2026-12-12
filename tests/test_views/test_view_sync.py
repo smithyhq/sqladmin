@@ -2015,3 +2015,128 @@ def test_import_csv_on_import_row_hook(client: TestClient) -> None:
             select(User).where(User.name == "Hooked_imported")
         ).scalar_one()
     assert user.status == Status.ACTIVE
+
+
+def test_model_hooks_receive_session(client: TestClient) -> None:
+    calls: list[tuple[str, Any, bool]] = []
+
+    class SessionHookProductAdmin(ModelView, model=Product):
+        async def on_model_change(
+            self,
+            data: dict,
+            model: Any,
+            is_created: bool,
+            request: Request,
+            session: Session | None = None,
+        ) -> None:
+            calls.append(("on_change", session, model in session))
+            # Written through the hook session: committed with the main change.
+            session.add(Movie())
+
+        async def after_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            calls.append(("after_change", None, is_created))
+
+        async def on_model_delete(
+            self, model: Any, request: Request, **kwargs: Any
+        ) -> None:
+            session = kwargs["session"]
+            calls.append(("on_delete", session, model in session))
+            session.add(Movie())
+
+        async def after_model_delete(self, model: Any, request: Request) -> None:
+            calls.append(("after_delete", None, True))
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(SessionHookProductAdmin)
+
+    with TestClient(app=local_app, base_url="http://testserver") as local_client:
+        response = local_client.post(
+            "/admin/product/create",
+            data={"name": "RAM", "price": "1", "is_sold": "y"},
+            follow_redirects=False,
+        )
+        assert response.status_code == 302
+
+        response = local_client.post(
+            "/admin/product/edit/1",
+            data={"name": "RAM edited", "price": "2", "is_sold": "y"},
+            follow_redirects=False,
+        )
+        assert response.status_code == 302
+
+        response = local_client.delete("/admin/product/delete?pks=1")
+        assert response.status_code == 200
+
+    assert [name for name, _, _ in calls] == [
+        "on_change",
+        "after_change",
+        "on_change",
+        "after_change",
+        "on_delete",
+        "after_delete",
+    ]
+    assert all(isinstance(s, Session) for name, s, _ in calls if name.startswith("on"))
+    # On edit and delete the loaded object belongs to the session passed in.
+    assert calls[2][2] is True
+    assert calls[4][2] is True
+
+    with session_maker() as s:
+        assert s.execute(select(func.count(Movie.id))).scalar_one() == 3
+        assert s.execute(select(func.count(Product.id))).scalar_one() == 0
+
+
+def test_after_model_hooks_receive_committed_session(client: TestClient) -> None:
+    calls: list[str] = []
+
+    class AfterSessionProductAdmin(ModelView, model=Product):
+        async def on_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            calls.append("on_change")
+
+        async def after_model_change(
+            self,
+            data: dict,
+            model: Any,
+            is_created: bool,
+            request: Request,
+            session: Session | None = None,
+        ) -> None:
+            assert isinstance(session, Session)
+            calls.append("after_change")
+            # The main change is already committed; this write needs its own.
+            session.add(Movie())
+            session.commit()
+
+        async def on_model_delete(self, model: Any, request: Request) -> None:
+            calls.append("on_delete")
+
+        async def after_model_delete(
+            self, model: Any, request: Request, session: Session | None = None
+        ) -> None:
+            assert isinstance(session, Session)
+            calls.append("after_delete")
+            session.add(Movie())
+            session.commit()
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(AfterSessionProductAdmin)
+
+    with TestClient(app=local_app, base_url="http://testserver") as local_client:
+        response = local_client.post(
+            "/admin/product/create",
+            data={"name": "RAM", "price": "1", "is_sold": "y"},
+            follow_redirects=False,
+        )
+        assert response.status_code == 302
+
+        response = local_client.delete("/admin/product/delete?pks=1")
+        assert response.status_code == 200
+
+    assert calls == ["on_change", "after_change", "on_delete", "after_delete"]
+    with session_maker() as s:
+        assert s.execute(select(func.count(Movie.id))).scalar_one() == 2

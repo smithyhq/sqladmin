@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import anyio
@@ -153,13 +154,29 @@ class Query:
 
         with self.model_view.session_maker(expire_on_commit=False) as session:
             obj = session.execute(stmt).scalars().first()
+            on_change = self.model_view.on_model_change
             anyio.from_thread.run(
-                self.model_view.on_model_change, data, obj, False, request
+                partial(
+                    on_change,
+                    **self.model_view._hook_kwargs(on_change, session),
+                ),
+                data,
+                obj,
+                False,
+                request,
             )
             obj = self._set_attributes_sync(session, obj, data)
             session.commit()
+            after_change = self.model_view.after_model_change
             after_result = anyio.from_thread.run(
-                self.model_view.after_model_change, data, obj, False, request
+                partial(
+                    after_change,
+                    **self.model_view._hook_kwargs(after_change, session),
+                ),
+                data,
+                obj,
+                False,
+                request,
             )
             self._store_after_change_response(request, after_result)
             return obj
@@ -175,11 +192,23 @@ class Query:
         async with self.model_view.session_maker(expire_on_commit=False) as session:
             result = await session.execute(stmt)
             obj = result.scalars().first()
-            await self.model_view.on_model_change(data, obj, False, request)
+            on_change = self.model_view.on_model_change
+            await on_change(
+                data,
+                obj,
+                False,
+                request,
+                **self.model_view._hook_kwargs(on_change, session),
+            )
             obj = await self._set_attributes_async(session, obj, data)
             await session.commit()
-            after_result = await self.model_view.after_model_change(
-                data, obj, False, request
+            after_change = self.model_view.after_model_change
+            after_result = await after_change(
+                data,
+                obj,
+                False,
+                request,
+                **self.model_view._hook_kwargs(after_change, session),
             )
             self._store_after_change_response(request, after_result)
             return obj
@@ -194,19 +223,38 @@ class Query:
     def _delete_sync(self, pk: str, request: Request) -> None:
         with self.model_view.session_maker() as session:
             obj = session.execute(self._get_delete_stmt(pk)).scalar_one_or_none()
-            anyio.from_thread.run(self.model_view.on_model_delete, obj, request)
+            on_delete = self.model_view.on_model_delete
+            anyio.from_thread.run(
+                partial(on_delete, **self.model_view._hook_kwargs(on_delete, session)),
+                obj,
+                request,
+            )
             session.delete(obj)
             session.commit()
-            anyio.from_thread.run(self.model_view.after_model_delete, obj, request)
+            after_delete = self.model_view.after_model_delete
+            anyio.from_thread.run(
+                partial(
+                    after_delete,
+                    **self.model_view._hook_kwargs(after_delete, session),
+                ),
+                obj,
+                request,
+            )
 
     async def _delete_async(self, pk: str, request: Request) -> None:
         async with self.model_view.session_maker() as session:
             result = await session.execute(self._get_delete_stmt(pk))
             obj = result.scalars().first()
-            await self.model_view.on_model_delete(obj, request)
+            on_delete = self.model_view.on_model_delete
+            await on_delete(
+                obj, request, **self.model_view._hook_kwargs(on_delete, session)
+            )
             await session.delete(obj)
             await session.commit()
-            await self.model_view.after_model_delete(obj, request)
+            after_delete = self.model_view.after_model_delete
+            await after_delete(
+                obj, request, **self.model_view._hook_kwargs(after_delete, session)
+            )
 
     def _get_model_object(self, data: dict[str, Any]) -> Any:
         if dataclasses.is_dataclass(self.model_view.model):
@@ -224,14 +272,30 @@ class Query:
         obj = self._get_model_object(data)
 
         with self.model_view.session_maker(expire_on_commit=False) as session:
+            on_change = self.model_view.on_model_change
             anyio.from_thread.run(
-                self.model_view.on_model_change, data, obj, True, request
+                partial(
+                    on_change,
+                    **self.model_view._hook_kwargs(on_change, session),
+                ),
+                data,
+                obj,
+                True,
+                request,
             )
             obj = self._set_attributes_sync(session, obj, data)
             session.add(obj)
             session.commit()
+            after_change = self.model_view.after_model_change
             after_result = anyio.from_thread.run(
-                self.model_view.after_model_change, data, obj, True, request
+                partial(
+                    after_change,
+                    **self.model_view._hook_kwargs(after_change, session),
+                ),
+                data,
+                obj,
+                True,
+                request,
             )
             self._store_after_change_response(request, after_result)
             return obj
@@ -240,12 +304,24 @@ class Query:
         obj = self._get_model_object(data)
 
         async with self.model_view.session_maker(expire_on_commit=False) as session:
-            await self.model_view.on_model_change(data, obj, True, request)
+            on_change = self.model_view.on_model_change
+            await on_change(
+                data,
+                obj,
+                True,
+                request,
+                **self.model_view._hook_kwargs(on_change, session),
+            )
             obj = await self._set_attributes_async(session, obj, data)
             session.add(obj)
             await session.commit()
-            after_result = await self.model_view.after_model_change(
-                data, obj, True, request
+            after_change = self.model_view.after_model_change
+            after_result = await after_change(
+                data,
+                obj,
+                True,
+                request,
+                **self.model_view._hook_kwargs(after_change, session),
             )
             self._store_after_change_response(request, after_result)
             return obj

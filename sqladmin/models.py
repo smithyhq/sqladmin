@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import builtins
+import functools
 import inspect as inspect_module
 import json
 import logging
@@ -81,6 +82,9 @@ from sqladmin.pretty_export import PrettyExport
 from sqladmin.templating import Jinja2Templates
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
+
     from sqladmin.application import BaseAdmin
 
 __all__ = [
@@ -91,6 +95,30 @@ __all__ = [
 
 
 _ALLOW_ALL = AllowAllAuthorizationBackend()
+
+
+@functools.cache
+def _hook_accepts_session(hook: Callable[..., Any]) -> bool:
+    """Whether a lifecycle hook can take ``session`` as a keyword argument.
+
+    Overrides written before ``session`` was added keep the old signature,
+    so the session is only passed to hooks that declare it or ``**kwargs``.
+    """
+    try:
+        parameters = inspect_module.signature(hook).parameters
+    except (TypeError, ValueError):
+        return False
+
+    for parameter in parameters.values():
+        if parameter.kind == inspect_module.Parameter.VAR_KEYWORD:
+            return True
+        if parameter.name == "session" and parameter.kind in {
+            inspect_module.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect_module.Parameter.KEYWORD_ONLY,
+        }:
+            return True
+    return False
+
 
 # The ``can_*`` flag that turns each built-in action off (``list`` has none).
 _ACTION_FLAGS: dict[Action, str | None] = {
@@ -1462,17 +1490,36 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         )
 
     async def on_model_change(
-        self, data: dict, model: Any, is_created: bool, request: Request
+        self,
+        data: dict,
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
     ) -> None:
         """Perform some actions before a model is created or updated.
         By default does nothing.
+
+        ``session`` is the SQLAlchemy session used for the change. Writes
+        made through it are committed together with the model change.
+        Overrides that do not declare ``session`` (or ``**kwargs``) are
+        called without it.
         """
 
     async def after_model_change(
-        self, data: dict, model: Any, is_created: bool, request: Request
+        self,
+        data: dict,
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
     ) -> Response | None:
         """Perform some actions after a model was created
         or updated and committed to the database.
+
+        ``session`` is the SQLAlchemy session used for the change. It has
+        already been committed, so writes made through it need their own
+        ``commit`` and are not atomic with the model change.
 
         The return value controls the HTTP response:
 
@@ -1550,15 +1597,45 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         await self._emit_audit(request, "update", pk, data)
         return obj
 
-    async def on_model_delete(self, model: Any, request: Request) -> None:
+    async def on_model_delete(
+        self,
+        model: Any,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
         """Perform some actions before a model is deleted.
         By default does nothing.
+
+        ``session`` is the SQLAlchemy session used for the delete. Writes
+        made through it are committed together with the delete.
         """
 
-    async def after_model_delete(self, model: Any, request: Request) -> None:
+    async def after_model_delete(
+        self,
+        model: Any,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
         """Perform some actions after a model is deleted.
         By default do nothing.
+
+        ``session`` has already been committed, so writes made through it
+        need their own ``commit`` and are not atomic with the delete.
         """
+
+    def _hook_kwargs(
+        self, hook: Callable[..., Any], session: Session | AsyncSession
+    ) -> dict[str, Any]:
+        """Keyword arguments to call a lifecycle hook with."""
+        func = getattr(hook, "__func__", hook)
+        try:
+            accepts_session = _hook_accepts_session(func)
+        except TypeError:
+            # Unhashable callables cannot be cached.
+            accepts_session = _hook_accepts_session.__wrapped__(func)
+        if accepts_session:
+            return {"session": session}
+        return {}
 
     def _authorization_actions(self) -> Sequence[str]:
         # A grant for an action the view has switched off opens nothing.

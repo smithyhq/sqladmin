@@ -943,3 +943,24 @@ async def test_page_context_hook_cannot_override_core_keys() -> None:
     # The real model_view survived (its name rendered); the hook value lost.
     assert "User" in response.text
     assert "HIJACKED" not in response.text
+
+
+def test_hook_kwargs_with_unhashable_callable() -> None:
+    class UnhashableHook:
+        __hash__ = None  # type: ignore[assignment]
+
+        async def __call__(self, model, request, session=None) -> None: ...
+
+    class LegacyHook:
+        __hash__ = None  # type: ignore[assignment]
+
+        async def __call__(self, model, request) -> None: ...
+
+    class UserAdmin(ModelView, model=User):
+        pass
+
+    view = UserAdmin()
+    session = object()
+
+    assert view._hook_kwargs(UnhashableHook(), session) == {"session": session}  # type: ignore[arg-type]
+    assert view._hook_kwargs(LegacyHook(), session) == {}  # type: ignore[arg-type]

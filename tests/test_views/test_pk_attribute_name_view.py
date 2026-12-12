@@ -1,8 +1,9 @@
 from collections.abc import Generator
+from typing import Any
 
 import pytest
 from sqlalchemy import Column, ForeignKey, Integer, String, select
-from sqlalchemy.orm import declarative_base, relationship, sessionmaker
+from sqlalchemy.orm import declarative_base, foreign, relationship, sessionmaker
 from starlette.applications import Starlette
 from starlette.testclient import TestClient
 
@@ -39,6 +40,25 @@ class Pet(Base):
     owner = relationship("Owner", back_populates="pets")
 
 
+class Tag(Base):
+    """``owner_id`` is left unmapped, so the relationship's local column
+    has no attribute on the model."""
+
+    __tablename__ = "pk_attr_tags"
+    __mapper_args__ = {"exclude_properties": ["owner_id"]}
+
+    id_ = Column("id", Integer, primary_key=True)
+    name = Column(String(32))
+    owner_id = Column(Integer, ForeignKey("pk_attr_owners.id"))
+
+
+Tag.owner = relationship(  # type: ignore[attr-defined]
+    Owner,
+    primaryjoin=foreign(Tag.__table__.c.owner_id) == Owner.id_,
+    viewonly=True,
+)
+
+
 class OwnerAdmin(ModelView, model=Owner):
     column_list = [Owner.id_, Owner.name]
 
@@ -55,24 +75,29 @@ class PetAjaxAdmin(ModelView, model=Pet):
     form_ajax_refs = {"owner": {"fields": ("name",)}}
 
 
+class TagAjaxAdmin(ModelView, model=Tag):
+    form_columns = [Tag.name, "owner"]
+    form_ajax_refs = {"owner": {"fields": ("name",)}}
+
+
 admin.add_view(OwnerAdmin)
 admin.add_view(PetAdmin)
 admin.add_view(PetAjaxAdmin)
 
 
 @pytest.fixture(autouse=True)
-def prepare_database() -> Generator[None, None, None]:
+def ids() -> Generator[dict[str, Any], None, None]:
+    # Let the database assign ids: explicit ids would not advance the
+    # PostgreSQL sequence, and the create test would then collide with them.
     Base.metadata.create_all(engine)
     with session_maker() as session:
-        session.add_all(
-            [
-                Owner(id_=1, name="alice"),
-                Owner(id_=2, name="bob"),
-                Pet(id_=1, name="rex", owner_id_=1),
-            ]
-        )
+        alice = Owner(name="alice")
+        bob = Owner(name="bob")
+        rex = Pet(name="rex", owner=alice)
+        session.add_all([alice, bob, rex])
         session.commit()
-    yield
+        ids = {"alice": alice.id_, "bob": bob.id_, "rex": rex.id_}
+    yield ids
     Base.metadata.drop_all(engine)
 
 
@@ -80,11 +105,6 @@ def prepare_database() -> Generator[None, None, None]:
 def client() -> Generator[TestClient, None, None]:
     with TestClient(app=app, base_url="http://testserver") as c:
         yield c
-
-
-def _pet_owner_id(pet_id: int) -> int | None:
-    with session_maker() as session:
-        return session.scalar(select(Pet.owner_id_).where(Pet.id_ == pet_id))
 
 
 def test_list_page_with_foreign_key_filter(client: TestClient) -> None:
@@ -95,40 +115,73 @@ def test_list_page_with_foreign_key_filter(client: TestClient) -> None:
     assert "bob" in response.text
 
 
-def test_create_sets_many_to_one_by_attribute_key(client: TestClient) -> None:
-    client.post("/admin/pet/create", data={"name": "tom", "owner": "2"})
+def test_create_sets_many_to_one_by_attribute_key(
+    client: TestClient, ids: dict[str, Any]
+) -> None:
+    response = client.post(
+        "/admin/pet/create",
+        data={"name": "tom", "owner": str(ids["bob"])},
+        follow_redirects=False,
+    )
 
+    assert response.status_code == 302
     with session_maker() as session:
         pet = session.scalars(select(Pet).where(Pet.name == "tom")).one()
-        assert pet.owner_id_ == 2
+        assert pet.owner_id_ == ids["bob"]
 
 
-def test_edit_updates_many_to_one_by_attribute_key(client: TestClient) -> None:
-    client.post("/admin/pet/edit/1", data={"name": "rex", "owner": "2"})
+def test_edit_updates_many_to_one_by_attribute_key(
+    client: TestClient, ids: dict[str, Any]
+) -> None:
+    response = client.post(
+        f"/admin/pet/edit/{ids['rex']}",
+        data={"name": "rex", "owner": str(ids["bob"])},
+        follow_redirects=False,
+    )
 
-    assert _pet_owner_id(1) == 2
+    assert response.status_code == 302
+    with session_maker() as session:
+        assert session.get(Pet, ids["rex"]).owner_id_ == ids["bob"]
 
 
 @pytest.mark.anyio
-async def test_ajax_edit_form_data_uses_fk_attribute_key() -> None:
+async def test_ajax_edit_form_data_uses_fk_attribute_key(ids: dict[str, Any]) -> None:
     with session_maker() as session:
-        pet = session.get(Pet, 1)
+        pet = session.get(Pet, ids["rex"])
         data = await PetAjaxAdmin().get_form_data_for_edit(pet)
 
     assert data["owner"] is not None
-    assert data["owner"].id_ == 1
+    assert data["owner"].id_ == ids["alice"]
 
 
-def test_details_page(client: TestClient) -> None:
-    response = client.get("/admin/pet/details/1")
+@pytest.mark.anyio
+async def test_ajax_edit_form_data_unmapped_fk_column_is_empty(
+    ids: dict[str, Any],
+) -> None:
+    model_view = TagAjaxAdmin()
+    model_view.session_maker = session_maker
+    with session_maker() as session:
+        tag = Tag(name="t")
+        session.add(tag)
+        session.commit()
+        data = await model_view.get_form_data_for_edit(tag)
+
+    assert data["owner"] is None
+
+
+def test_details_page_title_uses_attribute_name(
+    client: TestClient, ids: dict[str, Any]
+) -> None:
+    response = client.get(f"/admin/pet/details/{ids['rex']}")
 
     assert response.status_code == 200
+    assert f"Id_: {ids['rex']}" in response.text
     assert "rex" in response.text
 
 
-def test_delete(client: TestClient) -> None:
-    response = client.delete("/admin/pet/delete?pks=1")
+def test_delete(client: TestClient, ids: dict[str, Any]) -> None:
+    response = client.delete(f"/admin/pet/delete?pks={ids['rex']}")
 
     assert response.status_code == 200
     with session_maker() as session:
-        assert session.get(Pet, 1) is None
+        assert session.get(Pet, ids["rex"]) is None

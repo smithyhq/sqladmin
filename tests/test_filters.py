@@ -27,6 +27,7 @@ from sqladmin.filters import (
     ForeignKeyFilter,
     OperationColumnFilter,
     StaticValuesFilter,
+    get_foreign_column_name,
 )
 from tests.common import async_engine as engine
 
@@ -1186,3 +1187,9 @@ async def test_column_filter_no_operation_or_value():
     # Test with empty value
     result = await filter_instance.get_filtered_query(stmt, "contains", "", User)
     assert result == stmt
+
+
+@pytest.mark.anyio
+async def test_get_foreign_column_name_is_deprecated() -> None:
+    with pytest.warns(DeprecationWarning, match="get_attr_key_for_column"):
+        assert get_foreign_column_name(User.office_id) == "id"

@@ -24,7 +24,11 @@ from starlette.testclient import TestClient
 from sqladmin import Admin, ModelView, expose
 from sqladmin.exceptions import InvalidModelError
 from sqladmin.filters import AllUniqueStringValuesFilter
-from sqladmin.helpers import get_column_python_type, get_object_identifier
+from sqladmin.helpers import (
+    get_column_python_type,
+    get_object_identifier,
+    object_identifier_values,
+)
 from tests.common import sync_engine as engine
 
 pytestmark = pytest.mark.anyio
@@ -736,6 +740,30 @@ def test_pk_attribute_name_differs_from_column_name() -> None:
     request = Request({"type": "http", "query_string": b""})
     stmt = ItemAdmin().sort_query(select(Item), request)
     assert "ORDER BY items_pk_attr.id ASC" in str(stmt)
+
+
+def test_composite_pk_attribute_names_differ_from_column_names() -> None:
+    class Pair(Base):
+        __tablename__ = "pairs_pk_attr"
+
+        a_ = Column("a", Integer, primary_key=True)
+        b_ = Column("b", String, primary_key=True)
+
+    class PairAdmin(ModelView, model=Pair): ...
+
+    assert PairAdmin.pk_attr_names == ("a_", "b_")
+    assert PairAdmin()._get_default_sort() == [("a_", False), ("b_", False)]
+    assert PairAdmin().get_list_columns() == ["a_", "b_"]
+
+    # Values come out in primary key order, ";"-joined and escaped, and
+    # round-trip through object_identifier_values in the same order.
+    identifier = get_object_identifier(Pair(a_=1, b_="x;y"))
+    assert identifier == "1;x\\;y"
+    assert object_identifier_values(identifier, Pair) == (1, "x;y")
+
+    request = Request({"type": "http", "query_string": b""})
+    stmt = PairAdmin().sort_query(select(Pair), request)
+    assert "ORDER BY pairs_pk_attr.a ASC, pairs_pk_attr.b ASC" in str(stmt)
 
 
 def test_sort_query() -> None:

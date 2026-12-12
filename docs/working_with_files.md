@@ -55,12 +55,14 @@ admin.add_view(UserAdmin)
 ```
 
 - **`FileField`** — used automatically on create/edit forms for `FileType` / `ImageType`.
-- **`file_display_formatter`** — preview and download links on list and detail pages.
+- **`file_display_formatter`** — preview and download links on list and detail pages. It is an `async def` function, so a formatter of your own that calls it must `await` it.
 
-On the edit page, a stored file of at most 2 MB is put into the file input, as if it
-was picked. A larger file, or one its storage cannot read, is shown by its path only.
-Either way, leaving the input as it is keeps the stored file. Change the cap with
-`FileInputWidget.preload_max_size` (in bytes; `0` turns preloading off).
+On the edit page, a stored file of at most 256 KB is put into the file input, as if it
+was picked, when the user may also view the record's details (`can_view_details` and
+`check_can_view_details`). A larger file, one its storage cannot read, or one the user
+may not view is shown by its path only. Either way, leaving the input as it is keeps
+the stored file. Change the cap with `FileInputWidget.preload_max_size` (in bytes;
+`0` turns preloading off).
 
 The clear button next to the input empties it. On an optional field it also removes
 the stored file when the form is saved, by sending `<field_name>_checkbox`.

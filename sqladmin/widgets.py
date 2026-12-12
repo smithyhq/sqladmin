@@ -132,7 +132,15 @@ class FileInputWidget(widgets.FileInput):
     File input widget with a clear button.
 
     On the edit page a stored file of at most ``preload_max_size`` bytes is
-    embedded in the page and put in the input, as if the user picked it.
+    embedded in the page and put in the input, as if the user picked it,
+    when the user may also view the record's details. The widget itself never
+    opens the file: the edit endpoint reads it off the event loop with
+    :meth:`read_preload` and sets the bytes on the bound field as
+    ``field.preload_content``. A custom edit endpoint or template that renders
+    this widget must set that attribute too, or nothing is preloaded and only
+    the path is shown. (It is not passed through ``render_kw``, because that
+    dict is shared by every form built from the same form class, so the bytes
+    would leak into other requests.)
     A larger file, or one its storage cannot read, is shown by its path only.
     Either way, an input the user leaves as it is keeps the stored file.
 
@@ -140,7 +148,7 @@ class FileInputWidget(widgets.FileInput):
     remove the stored file, through the ``<field_name>_checkbox`` form value.
     """
 
-    preload_max_size = 2 * 1024 * 1024
+    preload_max_size = 256 * 1024
 
     def __call__(self, field: Field, **kwargs: Any) -> Markup:
         container_attrs: dict[str, Any] = {
@@ -158,7 +166,7 @@ class FileInputWidget(widgets.FileInput):
                 "Currently: {}</div>"
             ).format(str(stored))
 
-            content = self._read_preload(stored)
+            content = getattr(field, "preload_content", None)
             if content is not None and getattr(stored, "name", None):
                 filename = str(getattr(stored, "name", ""))
                 container_attrs["data-base64"] = base64.b64encode(content).decode()
@@ -169,9 +177,12 @@ class FileInputWidget(widgets.FileInput):
 
         clear_flag = Markup()
         if not field.flags.required:
+            # autocomplete="off" stops browsers that restore form state on
+            # reload (e.g. Firefox) from bringing back a clear the page no
+            # longer shows.
             clear_flag = Markup(
                 '<input type="hidden" id="{}_checkbox" name="{}_checkbox" value="" '
-                'data-role="clear-file-flag">'
+                'autocomplete="off" data-role="clear-file-flag">'
             ).format(field.id, field.name)
 
         clear_button = Markup(
@@ -193,20 +204,30 @@ class FileInputWidget(widgets.FileInput):
             clear_flag=clear_flag,
         )
 
-    def _read_preload(self, stored: str) -> bytes | None:
+    def read_preload(self, stored: Any) -> bytes | None:
         """
         The stored file's content to put in the input, or None when it is
         larger than ``preload_max_size`` or its storage cannot read it.
+
+        This does blocking I/O, so call it in a worker thread.
         """
 
         # A stored file of a storage column, e.g. fastapi-storages' StorageFile.
         # A plain path string is not read.
+        if not isinstance(stored, str) or not stored:
+            return None
         if not callable(getattr(stored, "open", None)) or self.preload_max_size <= 0:
             return None
+        # Preloading is best-effort: any storage error, whatever its type,
+        # leaves the input empty instead of failing the edit page.
         try:
+            # Skip files known to be too large without opening them.
+            size = getattr(stored, "size", None)
+            if isinstance(size, int) and size > self.preload_max_size:
+                return None
             with stored.open() as f:  # type: ignore[attr-defined]
                 content = f.read(self.preload_max_size + 1)
-        except (NotImplementedError, OSError):
+        except Exception:
             logger.debug("Cannot preload stored file %r", stored, exc_info=True)
             return None
         if len(content) > self.preload_max_size:

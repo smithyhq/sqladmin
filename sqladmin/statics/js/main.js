@@ -707,7 +707,8 @@ function fileInputContainer(element) {
 }
 
 // The clear button empties the input. On an optional field it also asks the
-// server to remove the stored file.
+// server to remove the stored file. A required field has no clear flag: its
+// stored file is kept, so it is not struck through.
 $(document).on('click', '[data-role="clear-file-input"]', function () {
   const $container = fileInputContainer(this);
   const fileInput = $container.find('input[type="file"]').get(0);
@@ -715,7 +716,9 @@ $(document).on('click', '[data-role="clear-file-input"]', function () {
 
   fileInput.value = '';
   delete fileInput.dataset.preloaded;
-  $container.find('[data-role="clear-file-flag"]').val('on');
+  const $clearFlag = $container.find('[data-role="clear-file-flag"]');
+  if ($clearFlag.length === 0) return;
+  $clearFlag.val('on');
   $container
     .find('[data-role="file-current-value"]')
     .addClass('text-decoration-line-through');
@@ -733,7 +736,7 @@ $(document).on('change', '[data-role="file-input-container"] input[type="file"]'
 
 // A preloaded file the user left as it is is not sent back: the server keeps
 // the stored file for an empty input, instead of writing a copy of it.
-$(document).on('submit', 'form', function () {
+$(document).on('submit', 'form:has([data-role="file-input-container"])', function () {
   $(this)
     .find('[data-role="file-input-container"] input[type="file"]')
     .each(function () {
@@ -753,6 +756,9 @@ async function handlePreloadedFile(container) {
   const fileInput = $container.find('input[type="file"]').get(0);
   if (!base64Data || !filename || !fileInput) return;
 
+  // Setting `input.files` from a DataTransfer needs Safari 14.1+. Where it is
+  // not supported this throws, and the catch below leaves the input empty on
+  // purpose: an empty input keeps the stored file.
   try {
     const bytes = Uint8Array.from(window.atob(base64Data), (c) => c.charCodeAt(0));
     const file = new File([bytes], filename, { type: mimetype });

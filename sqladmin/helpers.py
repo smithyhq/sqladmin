@@ -610,6 +610,15 @@ def _get_python_type(sa_type: Any) -> type:
         else:
             return str
 
+    if python_type is object and (
+        isinstance(sa_type, sa_types.JSON)
+        or isinstance(getattr(sa_type, "impl", None), sa_types.JSON)
+    ):
+        # SQLAlchemy 2.1 reports the Python type of JSON columns as `object`
+        # (they can hold any JSON value). Treat them as dicts, as before, so
+        # values are parsed by _coerce_json instead of passed through as str.
+        return dict
+
     if get_origin(python_type) is not None:
         args = get_args(python_type)
         python_type = args[0] if args else str

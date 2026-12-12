@@ -866,6 +866,237 @@ def test_search_two_fks_to_same_model() -> None:
     assert "destination_address_id" in stmt_str
 
 
+def _list_request(query_string: bytes) -> Request:
+    return Request({"type": "http", "query_string": query_string})
+
+
+async def test_to_one_sort_and_search_keep_rows_without_related_object() -> None:
+    class AddressAdmin(ModelView, model=Address):
+        column_searchable_list = [Address.name, "user.name"]
+        column_sortable_list = [Address.id, "user.name"]
+
+    admin.add_view(AddressAdmin)
+
+    with session_maker() as session:
+        batman = User(name="batman")
+        alfred = User(name="alfred")
+        session.add_all(
+            [
+                Address(name="home", user=batman),
+                Address(name="office", user=alfred),
+                Address(name="studio"),
+            ]
+        )
+        session.commit()
+
+    # Match that comes only from the related user's name.
+    pagination = await AddressAdmin().list(_list_request(b"search=bat"))
+    assert pagination.count == 1
+    assert [row.name for row in pagination.rows] == ["home"]
+
+    # Match on the address's own name keeps the address without a user.
+    pagination = await AddressAdmin().list(_list_request(b"search=o"))
+    assert pagination.count == 3
+    assert sorted(row.name for row in pagination.rows) == ["home", "office", "studio"]
+
+    for query_string, expected in (
+        (b"sortBy=user.name", ["office", "home"]),
+        (b"sortBy=user.name&sort=desc", ["home", "office"]),
+    ):
+        pagination = await AddressAdmin().list(_list_request(query_string))
+        names = [row.name for row in pagination.rows]
+        assert pagination.count == 3
+        assert sorted(names) == ["home", "office", "studio"]
+        assert [name for name in names if name != "studio"] == expected
+
+
+async def test_to_one_default_sort_keeps_rows_without_related_object() -> None:
+    class AddressAdmin(ModelView, model=Address):
+        column_default_sort = ("user.name", True)
+
+    admin.add_view(AddressAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                Address(name="home", user=User(name="batman")),
+                Address(name="office", user=User(name="alfred")),
+                Address(name="studio"),
+            ]
+        )
+        session.commit()
+
+    pagination = await AddressAdmin().list(_list_request(b""))
+    names = [row.name for row in pagination.rows]
+    assert pagination.count == 3
+    assert sorted(names) == ["home", "office", "studio"]
+    assert [name for name in names if name != "studio"] == ["home", "office"]
+
+
+async def test_to_many_search_does_not_duplicate_parent_rows() -> None:
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+        column_searchable_list = [User.name, "addresses.name"]
+        column_sortable_list = [User.id]
+        column_default_sort = "id"
+        page_size = 2
+
+    admin.add_view(UserAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                User(
+                    name="batman",
+                    addresses=[
+                        Address(name="home"),
+                        Address(name="office"),
+                        Address(name="studio"),
+                    ],
+                ),
+                User(name="robin", addresses=[Address(name="tower")]),
+                User(name="alfred"),
+            ]
+        )
+        session.commit()
+
+    for query_string, expected_count, expected_names in (
+        # Name matches; alfred has no addresses and must still be returned.
+        (b"search=a", 2, ["batman", "alfred"]),
+        (b"search=batman", 1, ["batman"]),
+        # Every one of batman's addresses matches, batman is counted once.
+        (b"search=o", 2, ["batman", "robin"]),
+        # Match that comes only from a child row.
+        (b"search=tower", 1, ["robin"]),
+    ):
+        pagination = await UserAdmin().list(_list_request(query_string))
+        assert pagination.count == expected_count
+        assert [row.name for row in pagination.rows] == expected_names
+
+    sql = str(UserAdmin().search_query(select(User), "o"))
+    assert "EXISTS" in sql
+    assert "JOIN addresses" not in sql
+
+
+async def test_to_one_sort_and_search_on_same_path() -> None:
+    class AddressAdmin(ModelView, model=Address):
+        column_searchable_list = [Address.name, "user.name"]
+        column_sortable_list = ["user.name"]
+
+    admin.add_view(AddressAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                Address(name="home", user=User(name="batman")),
+                Address(name="office", user=User(name="alfred")),
+                Address(name="studio"),
+            ]
+        )
+        session.commit()
+
+    request = _list_request(b"sortBy=user.name&search=bat")
+    pagination = await AddressAdmin().list(request)
+    assert pagination.count == 1
+    assert [row.name for row in pagination.rows] == ["home"]
+
+    stmt = AddressAdmin().sort_query(select(Address), request)
+    stmt = AddressAdmin().search_query(stmt, "bat")
+    assert str(stmt).count("JOIN") == 1
+
+
+async def test_many_to_many_search_does_not_duplicate_parent_rows() -> None:
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+        column_searchable_list = [User.name, "groups.name"]
+        column_default_sort = "id"
+
+    admin.add_view(UserAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                User(
+                    name="batman",
+                    groups=[Group(name="justice"), Group(name="justice league")],
+                ),
+                User(name="robin", groups=[Group(name="titans")]),
+                User(name="alfred"),
+            ]
+        )
+        session.commit()
+
+    for query_string, expected_count, expected_names in (
+        (b"search=justice", 1, ["batman"]),
+        (b"search=titans", 1, ["robin"]),
+        (b"search=alfred", 1, ["alfred"]),
+    ):
+        pagination = await UserAdmin().list(_list_request(query_string))
+        assert pagination.count == expected_count
+        assert [row.name for row in pagination.rows] == expected_names
+
+
+async def test_to_many_sort_keeps_parents_without_children_once() -> None:
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+        column_sortable_list = [User.id, "addresses.name"]
+
+    admin.add_view(UserAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                User(
+                    name="batman",
+                    addresses=[Address(name="home"), Address(name="office")],
+                ),
+                User(name="robin", addresses=[Address(name="tower")]),
+                User(name="alfred"),
+            ]
+        )
+        session.commit()
+
+    # ASC sorts by each user's smallest address, DESC by the largest.
+    for query_string, expected in (
+        (b"sortBy=addresses.name", ["batman", "robin"]),
+        (b"sortBy=addresses.name&sort=desc", ["robin", "batman"]),
+    ):
+        pagination = await UserAdmin().list(_list_request(query_string))
+        names = [row.name for row in pagination.rows]
+        assert pagination.count == 3
+        assert sorted(names) == ["alfred", "batman", "robin"]
+        assert [name for name in names if name != "alfred"] == expected
+
+
+async def test_sort_through_to_one_then_to_many_keeps_rows() -> None:
+    class AddressAdmin(ModelView, model=Address):
+        column_list = [Address.id, Address.name]
+        column_sortable_list = ["user.groups.name"]
+
+    admin.add_view(AddressAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                Address(
+                    name="home",
+                    user=User(name="batman", groups=[Group(name="b"), Group(name="c")]),
+                ),
+                Address(
+                    name="office", user=User(name="alfred", groups=[Group(name="a")])
+                ),
+                Address(name="studio"),
+            ]
+        )
+        session.commit()
+
+    pagination = await AddressAdmin().list(_list_request(b"sortBy=user.groups.name"))
+    names = [row.name for row in pagination.rows]
+    assert pagination.count == 3
+    assert sorted(names) == ["home", "office", "studio"]
+    assert [name for name in names if name != "studio"] == ["office", "home"]
+
+
 def test_expose_decorator(client: TestClient) -> None:
     class UserAdmin(ModelView, model=User):
         @expose("/profile/{pk}")

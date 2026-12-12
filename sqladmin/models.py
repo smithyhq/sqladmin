@@ -19,7 +19,18 @@ from typing import cast as typing_cast
 from urllib.parse import urlencode
 
 import anyio
-from sqlalchemy import Column, String, asc, cast, desc, false, func, inspect, or_
+from sqlalchemy import (
+    Column,
+    ColumnElement,
+    String,
+    asc,
+    cast,
+    desc,
+    false,
+    func,
+    inspect,
+    or_,
+)
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.orm import aliased, selectinload
 from sqlalchemy.orm.collections import InstrumentedList, InstrumentedSet
@@ -1709,11 +1720,17 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         """Join relationship paths and return the statement and target model.
 
         Navigates through a dotted relationship path (e.g. ``user.profile.role``)
-        and joins each segment via its relationship attribute, which lets
+        and outer-joins each segment via its relationship attribute, which lets
         SQLAlchemy pick the correct foreign key when a model has multiple
-        relationships to the same target. Paths are tracked to avoid duplicate
-        joins within a single call; SQLAlchemy itself dedupes joins on the same
-        relationship attribute across calls.
+        relationships to the same target, and keeps rows without a related
+        object. Paths are tracked to avoid duplicate joins within a single call;
+        SQLAlchemy itself dedupes joins on the same relationship attribute
+        across calls.
+
+        Only to-one paths should be joined here. Joining a collection, inner or
+        outer, repeats the parent row once per child (an inner join also drops
+        parents without children), so to-many paths are handled with EXISTS in
+        ``search_query`` and with a correlated aggregate in ``sort_query``.
         """
         model = self.model
         parts = field_path.split(".")
@@ -1725,12 +1742,77 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             next_model = relationship_attr.mapper.class_
 
             if current_path not in joined_paths:
-                stmt = stmt.join(relationship_attr)
+                stmt = stmt.outerjoin(relationship_attr)
                 joined_paths.add(current_path)
 
             model = next_model
 
         return stmt, model
+
+    @staticmethod
+    def _is_to_one(relationship_attr: Any) -> bool:
+        return not relationship_attr.property.uselist
+
+    def _path_has_to_many(self, field_path: str) -> bool:
+        """Return True if any relationship segment of the path is a collection."""
+        model = self.model
+        for part in field_path.split(".")[:-1]:
+            relationship_attr = getattr(model, part)
+            if not self._is_to_one(relationship_attr):
+                return True
+            model = relationship_attr.mapper.class_
+        return False
+
+    def _search_expression_any(
+        self, model: Any, parts: builtins.list[str], term: str
+    ) -> ColumnElement[bool]:
+        """Build an EXISTS-based search predicate for a relationship path.
+
+        Collections use ``rel.any(...)`` and to-one relationships use
+        ``rel.has(...)``, so the parent row is neither dropped when it has no
+        related object nor repeated once per matching child.
+        """
+        if len(parts) == 1:
+            return cast(getattr(model, parts[0]), String).ilike(f"%{term}%")
+
+        relationship_attr = getattr(model, parts[0])
+        inner = self._search_expression_any(
+            relationship_attr.mapper.class_, parts[1:], term
+        )
+        if not self._is_to_one(relationship_attr):
+            return relationship_attr.any(inner)
+        return relationship_attr.has(inner)
+
+    def _sort_expression_aggregate(
+        self, field_path: str, is_desc: bool
+    ) -> ColumnElement[Any]:
+        """Build a correlated MIN/MAX subquery for a path through a collection.
+
+        Each parent row gets a single sort value (the smallest child value for
+        ascending, the largest for descending), so the parent is neither
+        dropped when it has no children nor repeated once per child.
+        """
+        parts = field_path.split(".")
+        root = aliased(self.model)
+        current: Any = root
+        joins = []
+        for part in parts[:-1]:
+            relationship_attr = getattr(current, part)
+            target = aliased(relationship_attr.mapper.class_)
+            joins.append(relationship_attr.of_type(target))
+            current = target
+
+        aggregate = func.max if is_desc else func.min
+        subquery = select(aggregate(getattr(current, parts[-1]))).select_from(root)
+        for join in joins:
+            subquery = subquery.join(join)
+
+        mapper = inspect(self.model)
+        for column in mapper.primary_key:
+            key = mapper.get_property_by_column(column).key
+            subquery = subquery.where(getattr(root, key) == getattr(self.model, key))
+
+        return subquery.correlate(self.model).scalar_subquery()
 
     def search_query(self, stmt: Select, term: str) -> Select:
         """Specify the search query given the SQLAlchemy statement
@@ -1746,8 +1828,12 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         joined_paths: set[str] = set()
 
         for field in self._search_fields:
-            stmt, model = self._join_relationship_paths(stmt, field, joined_paths)
             parts = field.split(".")
+            if self._path_has_to_many(field):
+                expressions.append(self._search_expression_any(self.model, parts, term))
+                continue
+
+            stmt, model = self._join_relationship_paths(stmt, field, joined_paths)
             field_attr = getattr(model, parts[-1])
             expressions.append(cast(field_attr, String).ilike(f"%{term}%"))
 
@@ -1833,13 +1919,15 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
         for sort_field, is_desc in sort_fields:
             field_path = self._get_prop_name(sort_field)
-            stmt, model = self._join_relationship_paths(stmt, field_path, joined_paths)
-            parts = field_path.split(".")
-
-            if is_desc:
-                stmt = stmt.order_by(desc(getattr(model, parts[-1])))
+            if self._path_has_to_many(field_path):
+                expression = self._sort_expression_aggregate(field_path, is_desc)
             else:
-                stmt = stmt.order_by(asc(getattr(model, parts[-1])))
+                stmt, model = self._join_relationship_paths(
+                    stmt, field_path, joined_paths
+                )
+                expression = getattr(model, field_path.split(".")[-1])
+
+            stmt = stmt.order_by(desc(expression) if is_desc else asc(expression))
 
         return stmt
 

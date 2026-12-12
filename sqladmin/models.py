@@ -19,7 +19,18 @@ from typing import cast as typing_cast
 from urllib.parse import urlencode
 
 import anyio
-from sqlalchemy import Column, String, asc, cast, desc, false, func, inspect, or_
+from sqlalchemy import (
+    Column,
+    ColumnElement,
+    String,
+    asc,
+    cast,
+    desc,
+    false,
+    func,
+    inspect,
+    or_,
+)
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.collections import InstrumentedList, InstrumentedSet
@@ -1733,7 +1744,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
     def _search_expression_any(
         self, model: Any, parts: builtins.list[str], term: str
-    ) -> ClauseElement:
+    ) -> ColumnElement[bool]:
         """Build an EXISTS-based search predicate for a relationship path.
 
         Collections use ``rel.any(...)`` and to-one relationships use

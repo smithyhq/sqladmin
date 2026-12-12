@@ -23,7 +23,7 @@ from sqlalchemy import Column, String, asc, cast, desc, false, func, inspect, or
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.orm import aliased, selectinload
 from sqlalchemy.orm.collections import InstrumentedList, InstrumentedSet
-from sqlalchemy.orm.exc import DetachedInstanceError
+from sqlalchemy.orm.exc import DetachedInstanceError, UnmappedColumnError
 from sqlalchemy.sql.elements import ClauseElement
 from sqlalchemy.sql.expression import Select, select
 from starlette import status
@@ -65,8 +65,10 @@ from sqladmin.forms import (
 from sqladmin.helpers import (
     Writer,
     default_encoder,
+    get_attr_key_for_column,
     get_direction,
     get_object_identifier,
+    get_primary_key_attr_names,
     get_primary_keys,
     object_identifier_values,
     prettify_class_name,
@@ -129,6 +131,7 @@ class ModelViewMeta(type):
             ) from exc
 
         cls.pk_columns = get_primary_keys(model)
+        cls.pk_attr_names = get_primary_key_attr_names(model)
         cls.identity = slugify_class_name(model.__name__)
         cls.model = model
 
@@ -294,6 +297,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
     # Internals
     pk_columns: ClassVar[tuple[Column]]
+    pk_attr_names: ClassVar[tuple[str, ...]]
     session_maker: ClassVar[SESSION_MAKER]
     is_async: ClassVar[bool] = False
     is_model: ClassVar[bool] = True
@@ -1024,7 +1028,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
             return [(self.column_default_sort, False)]
 
-        return [(pk.name, False) for pk in self.pk_columns]
+        return [(name, False) for name in self.pk_attr_names]
 
     def _default_formatter(self, value: Any) -> Any:
         value_class = type(value)
@@ -1240,9 +1244,16 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
                     )
                     result[name] = await self._run_query(stmt)
                 else:
-                    fk_value = getattr(
-                        obj, relation.local_remote_pairs[0][0].name, None
-                    )
+                    try:
+                        fk_attr = get_attr_key_for_column(
+                            self._mapper, relation.local_remote_pairs[0][0]
+                        )
+                    except UnmappedColumnError:
+                        # e.g. a custom ``primaryjoin`` on a column left out
+                        # with ``exclude_properties``: leave the field empty.
+                        fk_value = None
+                    else:
+                        fk_value = getattr(obj, fk_attr, None)
                     if fk_value is not None:
                         target_pk = get_primary_keys(target)[0]
                         stmt = select(target).where(target_pk == fk_value)
@@ -1401,7 +1412,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         return self._build_column_list(
             include=column_list,
             exclude=column_exclude_list,
-            defaults=[pk.name for pk in self.pk_columns],
+            defaults=list(self.pk_attr_names),
         )
 
     def get_details_columns(self) -> builtins.list[str]:

@@ -163,18 +163,20 @@ async def validate_foreign_key_values(
     mapper = sa_inspect(model_view.model)
     foreign_key_errors: dict[str, list[str]] = {}
 
-    for column in mapper.columns:
+    # Iterate by mapped attribute key: ``row_data`` is keyed by attribute
+    # names, which can differ from ``column.key`` (the database column name).
+    for attr_key, column in mapper.columns.items():
         if not column.foreign_keys:
             continue
 
-        value = row_data.get(column.key)
+        value = row_data.get(attr_key)
         if value in (None, ""):
             continue
 
         for foreign_key in column.foreign_keys:
             target_column = foreign_key.column
             cache_key = (
-                column.key,
+                attr_key,
                 str(value),
                 foreign_key.target_fullname,
             )
@@ -185,14 +187,14 @@ async def validate_foreign_key_values(
                     model_view=model_view,
                     target_column=target_column,
                     value=value,
-                    column_key=column.key,
+                    column_key=attr_key,
                     target_fullname=foreign_key.target_fullname,
                 )
                 fk_error_cache[cache_key] = error_message or ""
                 cached_error = fk_error_cache[cache_key]
 
             if cached_error:
-                foreign_key_errors.setdefault(column.key, []).append(cached_error)
+                foreign_key_errors.setdefault(attr_key, []).append(cached_error)
 
     return foreign_key_errors
 

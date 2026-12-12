@@ -13,6 +13,7 @@ from starlette.responses import Response
 
 from sqladmin._types import MODEL_PROPERTY
 from sqladmin.helpers import (
+    get_attr_key_for_column,
     get_column_python_type,
     get_direction,
     get_primary_keys,
@@ -72,7 +73,8 @@ class Query:
         pk_value = dict(zip(pks, values))
 
         for fk, pk in relation.local_remote_pairs or []:
-            setattr(obj, fk.name, pk_value[pk])  # type: ignore[index]
+            fk_attr = get_attr_key_for_column(relation.parent, fk)
+            setattr(obj, fk_attr, pk_value[pk])  # type: ignore[index]
 
         return obj
 

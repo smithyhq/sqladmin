@@ -15,7 +15,11 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
-        sqlalchemy-version: ["1.4", "2.0"]
+        sqlalchemy-version: ["1.4", "2.0", "2.1"]
+        exclude:
+          # SQLAlchemy 2.1 requires Python >= 3.11.
+          - python-version: "3.10"
+            sqlalchemy-version: "2.1"
 
     services:
       postgres:
@@ -58,7 +62,7 @@ jobs:
           TEST_DATABASE_URI_ASYNC: "postgresql+asyncpg://username:password@localhost:5432/test_db"
         run: make test
       - name: "Run tests with PostgreSQL (pyscopg)"
-        if: matrix.sqlalchemy-version == '2.0'
+        if: matrix.sqlalchemy-version != '1.4'
         env:
           TEST_DATABASE_URI_SYNC: "postgresql+psycopg://username:password@localhost:5432/test_db"
           TEST_DATABASE_URI_ASYNC: "postgresql+asyncpg://username:password@localhost:5432/test_db"

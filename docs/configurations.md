@@ -682,12 +682,22 @@ The session type depends on the engine:
 
     ```python
     from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
 
 
     class UserAdmin(ModelView, model=User):
         async def on_model_change(
-            self, data, model, is_created, request, session: AsyncSession | None = None
+            self,
+            data,
+            model,
+            is_created,
+            request,
+            session: Session | AsyncSession | None = None,
         ):
+            # sqladmin always passes the session (an AsyncSession with an async
+            # engine), so this never fires; it narrows the type for mypy.
+            # With a sync engine, assert isinstance(session, Session) instead.
+            assert isinstance(session, AsyncSession)
             # Same transaction as the create/update of `model`
             session.add(AuditLog(action="change", user_name=data["name"]))
     ```

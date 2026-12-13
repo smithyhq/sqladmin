@@ -3,7 +3,7 @@ import json
 
 import anyio
 import pytest
-from sqlalchemy import Column, Integer, String, create_engine, select
+from sqlalchemy import Column, Integer, String, create_engine, event, select
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from starlette.applications import Starlette
@@ -24,11 +24,49 @@ class TransactionUser(Base):
     email = Column(String, unique=True, nullable=False)
 
 
+TRANSACTION_MODES = ["default", "begin_recipe", "autocommit"]
+
+
+def make_import_engine(database, is_async: bool, transaction_mode: str):
+    """Build the engine under test for one SQLite transaction setup.
+
+    - default: pysqlite/aiosqlite legacy mode (implicit BEGIN before DML only).
+    - begin_recipe: SQLAlchemy's documented pysqlite recipe; BEGIN is emitted on
+      every SQLAlchemy begin, so the import must not issue a second one.
+    - autocommit: isolation_level="AUTOCOMMIT"; no BEGIN is ever implicit.
+    """
+    url = f"sqlite+aiosqlite:///{database}" if is_async else f"sqlite:///{database}"
+    kwargs = (
+        {"isolation_level": "AUTOCOMMIT"} if transaction_mode == "autocommit" else {}
+    )
+    engine = (
+        create_async_engine(url, **kwargs) if is_async else create_engine(url, **kwargs)
+    )
+
+    if transaction_mode == "begin_recipe":
+        sync_engine = engine.sync_engine if is_async else engine
+
+        @event.listens_for(sync_engine, "connect")
+        def do_connect(dbapi_connection, connection_record):
+            dbapi_connection.isolation_level = None
+
+        @event.listens_for(sync_engine, "begin")
+        def do_begin(conn):
+            conn.exec_driver_sql("BEGIN")
+
+    return engine
+
+
+@pytest.mark.parametrize("transaction_mode", TRANSACTION_MODES)
 @pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("failure", ["constraint", "hook"])
 @pytest.mark.parametrize("continue_on_error", [False, True], ids=["strict", "continue"])
 def test_import_failure_preserves_transaction_contract(
-    tmp_path, is_async: bool, failure: str, continue_on_error: bool
+    tmp_path,
+    is_async: bool,
+    failure: str,
+    continue_on_error: bool,
+    transaction_mode: str,
 ) -> None:
     database = tmp_path / "import-test.db"
     sync_engine = create_engine(f"sqlite:///{database}")
@@ -38,11 +76,7 @@ def test_import_failure_preserves_transaction_contract(
         session.add(TransactionUser(name="Existing", email="existing@example.com"))
         session.commit()
 
-    engine = (
-        create_async_engine(f"sqlite+aiosqlite:///{database}")
-        if is_async
-        else sync_engine
-    )
+    engine = make_import_engine(database, is_async, transaction_mode)
 
     class TransactionUserAdmin(ModelView, model=TransactionUser):
         can_import = True
@@ -55,10 +89,15 @@ def test_import_failure_preserves_transaction_contract(
     app = Starlette()
     admin = Admin(app, engine)
     admin.add_view(TransactionUserAdmin)
+    # In the hook case the rejected row has a unique email, so the hook is the
+    # only reason it fails; in the constraint case it duplicates "First".
+    rejected_email = (
+        b"rejected@example.com" if failure == "hook" else b"first@example.com"
+    )
     csv_content = (
         b"name,email\r\n"
         b"First,first@example.com\r\n"
-        b"Rejected,first@example.com\r\n"
+        b"Rejected," + rejected_email + b"\r\n"
         b"Last,last@example.com\r\n"
     )
 
@@ -84,6 +123,8 @@ def test_import_failure_preserves_transaction_contract(
     finally:
         if is_async:
             asyncio.run(engine.dispose())
+        else:
+            engine.dispose()
         sync_engine.dispose()
 
 
@@ -97,10 +138,11 @@ class DisconnectingRequest:
         return self.checks >= self.disconnect_before_row
 
 
+@pytest.mark.parametrize("transaction_mode", TRANSACTION_MODES)
 @pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("continue_on_error", [False, True], ids=["strict", "continue"])
 def test_import_cancel_rolls_back_persisted_rows(
-    tmp_path, is_async: bool, continue_on_error: bool
+    tmp_path, is_async: bool, continue_on_error: bool, transaction_mode: str
 ) -> None:
     database = tmp_path / "import-cancel.db"
     sync_engine = create_engine(f"sqlite:///{database}")
@@ -110,11 +152,7 @@ def test_import_cancel_rolls_back_persisted_rows(
         session.add(TransactionUser(name="Existing", email="existing@example.com"))
         session.commit()
 
-    engine = (
-        create_async_engine(f"sqlite+aiosqlite:///{database}")
-        if is_async
-        else sync_engine
-    )
+    engine = make_import_engine(database, is_async, transaction_mode)
 
     class TransactionUserAdmin(ModelView, model=TransactionUser):
         can_import = True
@@ -149,4 +187,6 @@ def test_import_cancel_rolls_back_persisted_rows(
     finally:
         if is_async:
             asyncio.run(engine.dispose())
+        else:
+            engine.dispose()
         sync_engine.dispose()

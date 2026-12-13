@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-import sqlite3
 from collections.abc import AsyncGenerator, Callable
 from contextlib import nullcontext
 from typing import Any, NamedTuple
@@ -244,10 +243,15 @@ def sqlite_needs_explicit_begin(connection: Connection) -> bool:
     """
     if connection.dialect.name != "sqlite":
         return False
+    # Imported lazily so `import sqladmin` works on Python builds without sqlite3.
+    import sqlite3
+
     driver_connection = connection.connection.driver_connection
     legacy = getattr(sqlite3, "LEGACY_TRANSACTION_CONTROL", -1)
     if getattr(driver_connection, "autocommit", legacy) != legacy:
-        # Python 3.12+ autocommit=True/False: the driver owns transactions.
+        # Python 3.12+ autocommit=False: sqlite3 keeps a transaction open itself.
+        # autocommit=True: commit()/rollback() are no-ops, so an explicit BEGIN
+        # would never be committed; atomic imports aren't possible there.
         return False
     return getattr(driver_connection, "in_transaction", True) is False
 
@@ -276,10 +280,10 @@ async def persist_import_row_async(
 ) -> Any:
     row = row_entry["model"]
     # Strict mode skips per-row savepoints: any failure rolls back the whole
-    # import, so each row is flushed straight into the outer transaction. On
-    # pysqlite/aiosqlite a savepoint without an explicit BEGIN would also commit
-    # on RELEASE, so continue-on-error mode opens the outer transaction with
-    # begin_import_transaction_*() first. Keep the two in step.
+    # import, so each row is flushed straight into the outer transaction.
+    # Both modes rely on begin_import_transaction_*() having opened that outer
+    # transaction: pysqlite emits no BEGIN before a SAVEPOINT (RELEASE would
+    # commit the row), and none at all in autocommit mode.
     async with session.begin_nested() if use_savepoint else nullcontext():
         obj = query._get_model_object(row)
         await model_view.on_import_row(row, obj, request)
@@ -343,8 +347,7 @@ async def persist_import_models_with_count_check_async(
     try:
         async with model_view.session_maker(expire_on_commit=False) as session:
             persisted_count = 0
-            if continue_on_error:
-                await begin_import_transaction_async(session, model_view)
+            await begin_import_transaction_async(session, model_view)
 
             for row_entry in import_models:
                 line_number = int(row_entry["line"])
@@ -412,8 +415,7 @@ def persist_import_models_with_count_check_sync(
     try:
         with model_view.session_maker(expire_on_commit=False) as session:
             persisted_count = 0
-            if continue_on_error:
-                begin_import_transaction_sync(session, model_view)
+            begin_import_transaction_sync(session, model_view)
 
             for row_entry in import_models:
                 line_number = int(row_entry["line"])

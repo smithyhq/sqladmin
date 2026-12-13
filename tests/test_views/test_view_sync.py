@@ -2039,9 +2039,8 @@ def test_model_hooks_receive_session(client: TestClient) -> None:
             calls.append(("after_change", None, is_created))
 
         async def on_model_delete(
-            self, model: Any, request: Request, **kwargs: Any
+            self, model: Any, request: Request, *, session: Session | None = None
         ) -> None:
-            session = kwargs["session"]
             calls.append(("on_delete", session, model in session))
             session.add(Movie())
 
@@ -2079,7 +2078,9 @@ def test_model_hooks_receive_session(client: TestClient) -> None:
         "after_delete",
     ]
     assert all(isinstance(s, Session) for name, s, _ in calls if name.startswith("on"))
-    # On edit and delete the loaded object belongs to the session passed in.
+    # On create the hook runs before ``session.add(obj)``, so the new object
+    # is not in the session yet. On edit and delete the loaded object is.
+    assert calls[0][2] is False
     assert calls[2][2] is True
     assert calls[4][2] is True
 

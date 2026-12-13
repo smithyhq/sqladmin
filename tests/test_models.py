@@ -1,5 +1,6 @@
 import enum
 from collections.abc import Generator
+from typing import Any
 from uuid import UUID as PyUUID
 
 import pytest
@@ -945,22 +946,31 @@ async def test_page_context_hook_cannot_override_core_keys() -> None:
     assert "HIJACKED" not in response.text
 
 
-def test_hook_kwargs_with_unhashable_callable() -> None:
-    class UnhashableHook:
-        __hash__ = None  # type: ignore[assignment]
+def test_bind_hook_passes_session_only_when_declared_by_name() -> None:
+    def untouched_wrapper(func: Any) -> Any:
+        # A decorator without functools.wraps: its signature is (*args, **kwargs).
+        async def wrapper(*args: Any, **kwargs: Any) -> Any:
+            return await func(*args, **kwargs)
 
-        async def __call__(self, model, request, session=None) -> None: ...
+        return wrapper
 
-    class LegacyHook:
-        __hash__ = None  # type: ignore[assignment]
+    class LegacyUserAdmin(ModelView, model=User):
+        async def on_model_change(self, data, model, is_created, request) -> None: ...
 
-        async def __call__(self, model, request) -> None: ...
+        @untouched_wrapper
+        async def on_model_delete(self, model, request) -> None: ...
 
-    class UserAdmin(ModelView, model=User):
-        pass
+    class SessionUserAdmin(ModelView, model=User):
+        async def on_model_delete(self, model, request, *, session=None) -> None: ...
 
-    view = UserAdmin()
     session = object()
+    legacy = LegacyUserAdmin()
+    assert legacy._bind_hook("on_model_change", session) == legacy.on_model_change  # type: ignore[arg-type]
+    # ``**kwargs`` alone is not treated as accepting ``session``.
+    assert legacy._bind_hook("on_model_delete", session) == legacy.on_model_delete  # type: ignore[arg-type]
 
-    assert view._hook_kwargs(UnhashableHook(), session) == {"session": session}  # type: ignore[arg-type]
-    assert view._hook_kwargs(LegacyHook(), session) == {}  # type: ignore[arg-type]
+    bound = SessionUserAdmin()._bind_hook("on_model_delete", session)  # type: ignore[arg-type]
+    assert bound.keywords == {"session": session}  # type: ignore[attr-defined]
+    # The default hooks declare ``session``.
+    bound = legacy._bind_hook("after_model_change", session)  # type: ignore[arg-type]
+    assert bound.keywords == {"session": session}  # type: ignore[attr-defined]

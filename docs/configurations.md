@@ -650,9 +650,8 @@ By default these methods do nothing.
 ### Using the database session in hooks
 
 Each hook can also take a `session` keyword argument. It is the SQLAlchemy
-session (`Session` or `AsyncSession`) that sqladmin uses for the change. If the
-hook does not declare `session` or `**kwargs`, it is called without it, so
-existing overrides keep working.
+session that sqladmin uses for the change. It is only passed to hooks that
+declare a parameter named `session`, so existing overrides keep working.
 
 - In `on_model_change` and `on_model_delete` the session has not been committed
   yet. Writes made through it are committed in the same transaction as the
@@ -662,13 +661,33 @@ existing overrides keep working.
 
 Use this session rather than opening a new one from `session_maker`. Objects
 that are already loaded in this session, such as `model` or its relationships,
-cannot be changed from a different session.
+cannot be changed from a different session. On create, `model` is added to the
+session only after `on_model_change` returns.
+
+The session type depends on the engine:
+
+- With an async engine it is an `AsyncSession`, so queries are awaited:
+  `await session.execute(...)`.
+- With a sync engine it is a plain `Session`, called without `await`:
+  `session.execute(...)`.
+
+!!! warning
+
+    With a sync engine the hooks are still `async def` and run on the event
+    loop thread. Any I/O through the sync session inside a hook (a query, a
+    `flush()`, or the `commit()` in `after_*` hooks) blocks the event loop
+    while it runs. Keep that work short.
 
 !!! example
 
     ```python
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+
     class UserAdmin(ModelView, model=User):
-        async def on_model_change(self, data, model, is_created, request, session):
+        async def on_model_change(
+            self, data, model, is_created, request, session: AsyncSession | None = None
+        ):
             # Same transaction as the create/update of `model`
             session.add(AuditLog(action="change", user_name=data["name"]))
     ```

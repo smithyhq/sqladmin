@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import builtins
-import functools
 import inspect as inspect_module
 import json
 import logging
@@ -9,6 +8,7 @@ import time
 import warnings
 from collections.abc import AsyncGenerator, Callable, Sequence
 from enum import Enum
+from functools import partial
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -95,29 +95,6 @@ __all__ = [
 
 
 _ALLOW_ALL = AllowAllAuthorizationBackend()
-
-
-@functools.cache
-def _hook_accepts_session(hook: Callable[..., Any]) -> bool:
-    """Whether a lifecycle hook can take ``session`` as a keyword argument.
-
-    Overrides written before ``session`` was added keep the old signature,
-    so the session is only passed to hooks that declare it or ``**kwargs``.
-    """
-    try:
-        parameters = inspect_module.signature(hook).parameters
-    except (TypeError, ValueError):
-        return False
-
-    for parameter in parameters.values():
-        if parameter.kind == inspect_module.Parameter.VAR_KEYWORD:
-            return True
-        if parameter.name == "session" and parameter.kind in {
-            inspect_module.Parameter.POSITIONAL_OR_KEYWORD,
-            inspect_module.Parameter.KEYWORD_ONLY,
-        }:
-            return True
-    return False
 
 
 # The ``can_*`` flag that turns each built-in action off (``list`` has none).
@@ -1502,8 +1479,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
         ``session`` is the SQLAlchemy session used for the change. Writes
         made through it are committed together with the model change.
-        Overrides that do not declare ``session`` (or ``**kwargs``) are
-        called without it.
+        Overrides that do not declare a ``session`` parameter are called
+        without it.
         """
 
     async def after_model_change(
@@ -1623,19 +1600,30 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         need their own ``commit`` and are not atomic with the delete.
         """
 
-    def _hook_kwargs(
-        self, hook: Callable[..., Any], session: Session | AsyncSession
-    ) -> dict[str, Any]:
-        """Keyword arguments to call a lifecycle hook with."""
-        func = getattr(hook, "__func__", hook)
+    def _bind_hook(
+        self, name: str, session: Session | AsyncSession
+    ) -> Callable[..., Any]:
+        """Return the lifecycle hook ``name``, with ``session`` bound if it takes it.
+
+        The session is only passed to hooks that declare a parameter named
+        ``session``, so overrides written before it was added keep working.
+        A bare ``**kwargs`` does not count: a wrapper such as a decorator
+        without ``functools.wraps`` would forward it to a hook that cannot
+        take it.
+        """
+        hook = getattr(self, name)
         try:
-            accepts_session = _hook_accepts_session(func)
-        except TypeError:
-            # Unhashable callables cannot be cached.
-            accepts_session = _hook_accepts_session.__wrapped__(func)
-        if accepts_session:
-            return {"session": session}
-        return {}
+            parameters = inspect_module.signature(hook).parameters
+        except (TypeError, ValueError):
+            return hook
+
+        parameter = parameters.get("session")
+        if parameter is not None and parameter.kind in {
+            inspect_module.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect_module.Parameter.KEYWORD_ONLY,
+        }:
+            return partial(hook, session=session)
+        return hook
 
     def _authorization_actions(self) -> Sequence[str]:
         # A grant for an action the view has switched off opens nothing.

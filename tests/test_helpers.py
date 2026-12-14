@@ -21,16 +21,20 @@ from sqlalchemy import (
     String,
     Time,
 )
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import aliased, declarative_base
+from sqlalchemy.orm.exc import UnmappedColumnError
 from sqlalchemy.sql.type_api import TypeDecorator
 
 from sqladmin._types import StrEnum
 from sqladmin.helpers import (
     build_import_form_row,
     coerce_column_value,
+    get_attr_key_for_column,
     get_column_python_type,
     get_object_identifier,
+    get_primary_key_attr_names,
     is_falsy_value,
     merge_import_row_data,
     object_identifier_values,
@@ -666,3 +670,38 @@ def test_get_column_python_type_plain_type_unchanged():
     mock_col = MagicMock()
     mock_col.type.python_type = int
     assert get_column_python_type(mock_col) is int
+
+
+class RenamedColumns(Base):
+    __tablename__ = "helpers_renamed_columns"
+
+    id_ = Column("id", Integer, primary_key=True)
+    code_ = Column("code", String, primary_key=True)
+    label = Column(String)
+
+
+class OtherTable(Base):
+    __tablename__ = "helpers_other_table"
+
+    id = Column(Integer, primary_key=True)
+
+
+def test_get_attr_key_for_column() -> None:
+    column = RenamedColumns.__table__.c.id
+    assert column.name == column.key == "id"
+
+    assert get_attr_key_for_column(RenamedColumns, column) == "id_"
+    assert get_attr_key_for_column(sa_inspect(RenamedColumns), column) == "id_"
+    assert get_attr_key_for_column(aliased(RenamedColumns), column) == "id_"
+    assert (
+        get_attr_key_for_column(RenamedColumns, RenamedColumns.__table__.c.label)
+        == "label"
+    )
+
+    with pytest.raises(UnmappedColumnError):
+        get_attr_key_for_column(RenamedColumns, OtherTable.__table__.c.id)
+
+
+def test_get_primary_key_attr_names() -> None:
+    assert get_primary_key_attr_names(RenamedColumns) == ("id_", "code_")
+    assert get_primary_key_attr_names(OtherTable) == ("id",)

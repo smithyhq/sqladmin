@@ -16,8 +16,9 @@ from starlette.datastructures import UploadFile
 from starlette.requests import Request
 
 from sqladmin import Admin, ModelView
+from sqladmin import fields as fields_module
 from sqladmin.fields import FileField, file_display_formatter
-from sqladmin.helpers import validate_servable_file_path
+from sqladmin.helpers import validate_servable_file_path, value_is_filepath
 from tests.common import async_engine as engine
 from tests.common import multipart
 
@@ -326,3 +327,27 @@ async def test_save_as_new_without_new_file_keeps_existing_content(
     assert new.file.name != original.file.name
     for user in (original, new):
         assert Path(user.file.path).read_bytes() == CONTENT
+
+
+def test_validate_servable_file_path_rejects_columns_without_storage_root(
+    tmp_path: Path,
+) -> None:
+    # e.g. a plain String column: no fallback to the working directory.
+    inside_cwd = Path("pyproject.toml").resolve()
+
+    with pytest.raises(ValueError, match="File path not allowed"):
+        validate_servable_file_path(str(inside_cwd), [])
+
+
+async def test_value_is_filepath(tmp_path: Path) -> None:
+    existing = tmp_path / "file.txt"
+    existing.write_bytes(b"abc")
+
+    assert await value_is_filepath(str(existing)) is True
+    assert await value_is_filepath(str(tmp_path)) is False
+    assert await value_is_filepath(str(tmp_path / "missing.txt")) is False
+    assert await value_is_filepath(None) is False
+
+
+def test_fields_all_has_no_duplicates() -> None:
+    assert len(fields_module.__all__) == len(set(fields_module.__all__))

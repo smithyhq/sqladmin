@@ -131,3 +131,11 @@ extensions = "jinja2.ext.i18n"
 [[tool.babel.mappings]]
 method = "python"
 pattern = "sqladmin/contrib/**.py"
+
+[[tool.babel.mappings]]
+method = "python"
+pattern = "sqladmin/application.py"
+
+[[tool.babel.mappings]]
+method = "python"
+pattern = "sqladmin/forms.py"

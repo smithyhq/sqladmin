@@ -49,6 +49,7 @@ nav:
       - BaseView: "api_reference/base_view.md"
       - Authentication: "api_reference/authentication.md"
       - Authorization: "api_reference/authorization.md"
+      - Exceptions: "api_reference/exceptions.md"
   - Contributing: "contributing.md"
 
 markdown_extensions:

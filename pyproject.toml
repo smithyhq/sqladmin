@@ -80,6 +80,10 @@ dev = [
 lint = ["mypy==2.3.1", "ruff==0.15.20", "types-wtforms>=3.2.1.20250809"]
 
 docs = ["zensical~=0.0.42", "mkdocstrings[python]~=1.0.3"]
+e2e = [
+    "pytest-playwright>=0.10.0",
+    "uvicorn>=0.54.0",
+]
 
 [tool.mypy]
 disallow_untyped_defs = true
@@ -101,6 +105,11 @@ lint.select = [
   "I", # isort
   "UP",  # pyupgrade (modern typing / syntax fixes)
 ]
+
+[tool.pytest.ini_options]
+# The browser tests in tests/e2e need Playwright and a browser, so they only
+# run when asked for: `make test-e2e`.
+addopts = "--ignore=tests/e2e"
 
 [tool.coverage.run]
 source_pkgs = ["sqladmin"]

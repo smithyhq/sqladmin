@@ -33,7 +33,7 @@ from tests.common import sync_engine as engine
 Base = declarative_base()  # type: ignore
 session_maker = sessionmaker(bind=engine)
 
-SWITCHER = ["en", "az", "de", "ru", "tr", "ja", "fr"]
+SWITCHER = ["en", "az", "de", "ru", "tr", "ja", "fr", "ar"]
 
 
 class User(Base):
@@ -208,6 +208,7 @@ def test_format_date_and_time_run() -> None:
         ("az-AZ,az;q=0.9", "az"),
         ("ru", "ru"),
         ("fr-FR,fr;q=0.9", "fr"),
+        ("ar-EG,ar;q=0.9", "ar"),
         ("xx-XX,xx;q=0.9", None),
         ("", None),
     ],
@@ -370,6 +371,7 @@ def test_switcher_absent_without_i18n_config() -> None:
         ("tr", "Actions", "İşlemler"),
         ("ja", "Actions", "操作"),
         ("fr", "Export", "Exporter"),
+        ("ar", "Export", "تصدير"),
     ],
 )
 def test_expanded_ui_strings_translate(locale: str, source: str, expected: str) -> None:
@@ -383,7 +385,7 @@ def test_every_locale_covers_the_full_catalog() -> None:
     reference = [msgid for msgid in translations["az"]._catalog if msgid]  # type: ignore[attr-defined]
     assert len(reference) >= 40
 
-    for locale in ("de", "ru", "tr", "ja", "fr"):
+    for locale in ("de", "ru", "tr", "ja", "fr", "ar"):
         catalog = translations[locale]._catalog  # type: ignore[attr-defined]
         missing = [msgid for msgid in reference if not catalog.get(msgid)]
         assert not missing, f"{locale} is missing translations for: {missing}"

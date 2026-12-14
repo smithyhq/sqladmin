@@ -44,6 +44,7 @@ SUPPORTED_LOCALES = [
     "tr",  # Turkish
     "ja",  # Japanese
     "fr",  # French
+    "ar",  # Arabic
 ]
 """Locale codes for which a compiled catalog ships with the package."""
 
@@ -319,7 +320,7 @@ class I18nConfig:
             engine,
             i18n_config=I18nConfig(
                 default_locale="az",
-                language_switcher=["en", "az", "de", "ru", "tr", "ja", "fr"],
+                language_switcher=["en", "az", "de", "ru", "tr", "ja", "fr", "ar"],
             ),
         )
         ```

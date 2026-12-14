@@ -699,3 +699,80 @@ function formatImportTemplate(template, values) {
     if (name !== null) rememberCategory(name, false);
   });
 })();
+
+// File inputs (FileInputWidget)
+
+function fileInputContainer(element) {
+  return $(element).closest('[data-role="file-input-container"]');
+}
+
+// The clear button empties the input. On an optional field it also asks the
+// server to remove the stored file. A required field has no clear flag: its
+// stored file is kept, so it is not struck through.
+$(document).on('click', '[data-role="clear-file-input"]', function () {
+  const $container = fileInputContainer(this);
+  const fileInput = $container.find('input[type="file"]').get(0);
+  if (!fileInput) return;
+
+  fileInput.value = '';
+  delete fileInput.dataset.preloaded;
+  const $clearFlag = $container.find('[data-role="clear-file-flag"]');
+  if ($clearFlag.length === 0) return;
+  $clearFlag.val('on');
+  $container
+    .find('[data-role="file-current-value"]')
+    .addClass('text-decoration-line-through');
+});
+
+// A file the user picks replaces the stored one, so it cancels a clear.
+$(document).on('change', '[data-role="file-input-container"] input[type="file"]', function () {
+  const $container = fileInputContainer(this);
+  delete this.dataset.preloaded;
+  $container.find('[data-role="clear-file-flag"]').val('');
+  $container
+    .find('[data-role="file-current-value"]')
+    .removeClass('text-decoration-line-through');
+});
+
+// A preloaded file the user left as it is is not sent back: the server keeps
+// the stored file for an empty input, instead of writing a copy of it.
+$(document).on('submit', 'form:has([data-role="file-input-container"])', function () {
+  $(this)
+    .find('[data-role="file-input-container"] input[type="file"]')
+    .each(function () {
+      if (this.dataset.preloaded) {
+        this.value = '';
+      }
+    });
+});
+
+// Puts the stored file embedded in the page into its file input, as if the
+// user picked it.
+async function handlePreloadedFile(container) {
+  const $container = $(container);
+  const base64Data = $container.attr('data-base64');
+  const filename = $container.attr('data-filename');
+  const mimetype = $container.attr('data-mimetype') || 'application/octet-stream';
+  const fileInput = $container.find('input[type="file"]').get(0);
+  if (!base64Data || !filename || !fileInput) return;
+
+  // Setting `input.files` from a DataTransfer needs Safari 14.1+. Where it is
+  // not supported this throws, and the catch below leaves the input empty on
+  // purpose: an empty input keeps the stored file.
+  try {
+    const bytes = Uint8Array.from(window.atob(base64Data), (c) => c.charCodeAt(0));
+    const file = new File([bytes], filename, { type: mimetype });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    fileInput.files = dt.files;
+    fileInput.dataset.preloaded = '1';
+  } catch (error) {
+    // The input stays empty, which keeps the stored file.
+    console.error(`Could not preload the stored file "${filename}"`, error);
+  }
+}
+
+$(document).ready(async function () {
+  const containers = $('[data-role="file-input-container"][data-base64]').get();
+  await Promise.all(containers.map(handlePreloadedFile));
+});

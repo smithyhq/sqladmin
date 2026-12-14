@@ -74,7 +74,7 @@ msgstr "İcazələr"
 #: sqladmin/contrib/rbac.py:625
 #, python-format
 msgid "You are not allowed to grant: %(permissions)s"
-msgstr "Aşağıdakı icazələri verə bilməzsiniz: %(permissions)s"
+msgstr "Bu icazələri verə bilməzsiniz: %(permissions)s"
 
 #: sqladmin/templates/sqladmin/create.html:7
 #: sqladmin/templates/sqladmin/list.html:50
@@ -129,7 +129,7 @@ msgstr "Yeni kimi yadda saxla"
 
 #: sqladmin/templates/sqladmin/layout.html:28
 msgid "Logout"
-msgstr "Çıxış"
+msgstr "Çıxış et"
 
 #: sqladmin/templates/sqladmin/layout.html:44
 msgid "Language"

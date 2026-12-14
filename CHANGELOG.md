@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## Version [0.34.0](https://github.com/smithyhq/sqladmin/releases/tag/0.34.0): 2026-12-15
 
 ### Upgrade notes
 
@@ -19,6 +19,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without calling `super()` and keep `form_*_rules` naming fields that exist
   only on their custom form now fail at startup. Configured rules are validated
   during `ModelView.__init__`; validation is skipped when `form` is set.
+
+### Added
+
+* Support validation error handling during model saving by @horpto in [#1098](https://github.com/smithyhq/sqladmin/pull/1098)
+* Allow custom actions to use POST by @akselsson in [#1176](https://github.com/smithyhq/sqladmin/pull/1176)
+* Pass the SQLAlchemy session to model change/delete hooks by @rcolman6 in [#1194](https://github.com/smithyhq/sqladmin/pull/1194)
+
+### Changed
+
+* Use htmx for the delete confirmation dialog by @hasansezertasan in [#1189](https://github.com/smithyhq/sqladmin/pull/1189)
+* build(deps): bump starlette from 1.3.1 to 1.7.0 by @dependabot[bot] in [#1145](https://github.com/smithyhq/sqladmin/pull/1145)
+* build(deps-dev): bump greenlet from 3.5.5 to 3.5.6 by @dependabot[bot] in [#1149](https://github.com/smithyhq/sqladmin/pull/1149)
+* build(deps-dev): bump fastapi-storages from 0.4.0 to 0.5.0 by @dependabot[bot] in [#1148](https://github.com/smithyhq/sqladmin/pull/1148)
+* build(deps-dev): bump psycopg2-binary from 2.9.12 to 2.9.13 by @dependabot[bot] in [#1147](https://github.com/smithyhq/sqladmin/pull/1147)
+* build(deps-dev): bump sqlmodel from 0.0.42 to 0.0.49 by @dependabot[bot] in [#1198](https://github.com/smithyhq/sqladmin/pull/1198)
+* build(deps-dev): bump ruff from 0.15.20 to 0.17.7 by @dependabot[bot] in [#1197](https://github.com/smithyhq/sqladmin/pull/1197)
+* build(deps-dev): bump python-dateutil from 2.9.0.post0 to 3.0.0 by @dependabot[bot] in [#1196](https://github.com/smithyhq/sqladmin/pull/1196)
+
+### Fixed
+
+* Fix the file selection widget by @maxim-f1 in [#1123](https://github.com/smithyhq/sqladmin/pull/1123)
+* Use outer join for relationship sort and search paths by @moneebullah25 in [#1162](https://github.com/smithyhq/sqladmin/pull/1162)
+* Use the mapped attribute key for default sort, list columns and object identifier by @moneebullah25 in [#1163](https://github.com/smithyhq/sqladmin/pull/1163)
+* Roll back strict SQLite imports atomically by @abdull-ah-med in [#1165](https://github.com/smithyhq/sqladmin/pull/1165)
+* Order form fields according to form rules by @mo-hossam-stack in [#1171](https://github.com/smithyhq/sqladmin/pull/1171)
+* Run arbitrary queries in a worker thread for sync sessions by @MaciejZiel in [#1182](https://github.com/smithyhq/sqladmin/pull/1182)
+* Load form relations before `on_model_change` for sync sessions by @MaciejZiel in [#1183](https://github.com/smithyhq/sqladmin/pull/1183)
+* fix(i18n): correct tr and az translation wording by @hasansezertasan in [#1191](https://github.com/smithyhq/sqladmin/pull/1191)
+
+### New Contributors
+
+* @horpto made their first contribution in [#1098](https://github.com/smithyhq/sqladmin/pull/1098)
+* @abdull-ah-med made their first contribution in [#1165](https://github.com/smithyhq/sqladmin/pull/1165)
+* @mo-hossam-stack made their first contribution in [#1171](https://github.com/smithyhq/sqladmin/pull/1171)
+* @akselsson made their first contribution in [#1176](https://github.com/smithyhq/sqladmin/pull/1176)
+* @rcolman6 made their first contribution in [#1194](https://github.com/smithyhq/sqladmin/pull/1194)
+
+**Full Changelog**: [0.33.0...0.34.0](https://github.com/smithyhq/sqladmin/compare/0.33.0...0.34.0)
 
 ## Version [0.33.0](https://github.com/smithyhq/sqladmin/releases/tag/0.33.0): 2026-12-05
 

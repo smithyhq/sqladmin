@@ -656,6 +656,61 @@ There are four methods you can override to achieve this:
 
 By default these methods do nothing.
 
+### Using the database session in hooks
+
+Each hook can also take a `session` keyword argument. It is the SQLAlchemy
+session that sqladmin uses for the change. It is only passed to hooks that
+declare a parameter named `session`, so existing overrides keep working.
+
+- In `on_model_change` and `on_model_delete` the session has not been committed
+  yet. Writes made through it are committed in the same transaction as the
+  main change.
+- `after_model_change` and `after_model_delete` run after the commit. Writes
+  made there need their own `commit()` and are not atomic with the main change.
+
+Use this session rather than opening a new one from `session_maker`. Objects
+that are already loaded in this session, such as `model` or its relationships,
+cannot be changed from a different session. On create, `model` is added to the
+session only after `on_model_change` returns.
+
+The session type depends on the engine:
+
+- With an async engine it is an `AsyncSession`, so queries are awaited:
+  `await session.execute(...)`.
+- With a sync engine it is a plain `Session`, called without `await`:
+  `session.execute(...)`.
+
+!!! warning
+
+    With a sync engine the hooks are still `async def` and run on the event
+    loop thread. Any I/O through the sync session inside a hook (a query, a
+    `flush()`, or the `commit()` in `after_*` hooks) blocks the event loop
+    while it runs. Keep that work short.
+
+!!! example
+
+    ```python
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
+
+
+    class UserAdmin(ModelView, model=User):
+        async def on_model_change(
+            self,
+            data,
+            model,
+            is_created,
+            request,
+            session: Session | AsyncSession | None = None,
+        ):
+            # sqladmin always passes the session (an AsyncSession with an async
+            # engine), so this never fires; it narrows the type for mypy.
+            # With a sync engine, assert isinstance(session, Session) instead.
+            assert isinstance(session, AsyncSession)
+            # Same transaction as the create/update of `model`
+            session.add(AuditLog(action="change", user_name=data["name"]))
+    ```
+
 ### Controlling the response with `after_model_change`
 
 `after_model_change` can optionally return a value to control the HTTP response

@@ -8,6 +8,7 @@ import time
 import warnings
 from collections.abc import AsyncGenerator, Callable, Sequence
 from enum import Enum
+from functools import partial
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -94,6 +95,9 @@ from sqladmin.pretty_export import PrettyExport
 from sqladmin.templating import Jinja2Templates
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
+
     from sqladmin.application import BaseAdmin
 
 __all__ = [
@@ -104,6 +108,7 @@ __all__ = [
 
 
 _ALLOW_ALL = AllowAllAuthorizationBackend()
+
 
 # The ``can_*`` flag that turns each built-in action off (``list`` has none).
 _ACTION_FLAGS: dict[Action, str | None] = {
@@ -1526,20 +1531,39 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         )
 
     async def on_model_change(
-        self, data: dict, model: Any, is_created: bool, request: Request
+        self,
+        data: dict,
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
     ) -> None:
         """Perform some actions before a model is created or updated.
         By default does nothing.
+
+        ``session`` is the SQLAlchemy session used for the change. Writes
+        made through it are committed together with the model change.
+        Overrides that do not declare a ``session`` parameter are called
+        without it.
 
         Raise ``sqladmin.ModelValidationError`` here to reject the save and
         show messages on the form. Nothing is written to the database.
         """
 
     async def after_model_change(
-        self, data: dict, model: Any, is_created: bool, request: Request
+        self,
+        data: dict,
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
     ) -> Response | None:
         """Perform some actions after a model was created
         or updated and committed to the database.
+
+        ``session`` is the SQLAlchemy session used for the change. It has
+        already been committed, so writes made through it need their own
+        ``commit`` and are not atomic with the model change.
 
         The return value controls the HTTP response:
 
@@ -1620,15 +1644,56 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         await self._emit_audit(request, "update", pk, data)
         return obj
 
-    async def on_model_delete(self, model: Any, request: Request) -> None:
+    async def on_model_delete(
+        self,
+        model: Any,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
         """Perform some actions before a model is deleted.
         By default does nothing.
+
+        ``session`` is the SQLAlchemy session used for the delete. Writes
+        made through it are committed together with the delete.
         """
 
-    async def after_model_delete(self, model: Any, request: Request) -> None:
+    async def after_model_delete(
+        self,
+        model: Any,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
         """Perform some actions after a model is deleted.
         By default do nothing.
+
+        ``session`` has already been committed, so writes made through it
+        need their own ``commit`` and are not atomic with the delete.
         """
+
+    def _bind_hook(
+        self, name: str, session: Session | AsyncSession
+    ) -> Callable[..., Any]:
+        """Return the lifecycle hook ``name``, with ``session`` bound if it takes it.
+
+        The session is only passed to hooks that declare a parameter named
+        ``session``, so overrides written before it was added keep working.
+        A bare ``**kwargs`` does not count: a wrapper such as a decorator
+        without ``functools.wraps`` would forward it to a hook that cannot
+        take it.
+        """
+        hook = getattr(self, name)
+        try:
+            parameters = inspect_module.signature(hook).parameters
+        except (TypeError, ValueError):
+            return hook
+
+        parameter = parameters.get("session")
+        if parameter is not None and parameter.kind in {
+            inspect_module.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect_module.Parameter.KEYWORD_ONLY,
+        }:
+            return partial(hook, session=session)
+        return hook
 
     def _authorization_actions(self) -> Sequence[str]:
         # A grant for an action the view has switched off opens nothing.

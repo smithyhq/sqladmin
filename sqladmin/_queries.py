@@ -162,21 +162,35 @@ class Query:
         )
 
     def _after_change_sync(
-        self, data: dict[str, Any], obj: Any, is_created: bool, request: Request
+        self,
+        data: dict[str, Any],
+        obj: Any,
+        is_created: bool,
+        request: Request,
+        session: Session,
     ) -> None:
         try:
             result = anyio.from_thread.run(
-                self.model_view.after_model_change, data, obj, is_created, request
+                self.model_view._bind_hook("after_model_change", session),
+                data,
+                obj,
+                is_created,
+                request,
             )
         except ModelValidationError as exc:
             raise self._after_commit_validation_error(exc) from exc
         self._store_after_change_response(request, result)
 
     async def _after_change_async(
-        self, data: dict[str, Any], obj: Any, is_created: bool, request: Request
+        self,
+        data: dict[str, Any],
+        obj: Any,
+        is_created: bool,
+        request: Request,
+        session: AsyncSession,
     ) -> None:
         try:
-            result = await self.model_view.after_model_change(
+            result = await self.model_view._bind_hook("after_model_change", session)(
                 data, obj, is_created, request
             )
         except ModelValidationError as exc:
@@ -195,11 +209,15 @@ class Query:
         with self.model_view.session_maker(expire_on_commit=False) as session:
             obj = session.execute(stmt).scalars().first()
             anyio.from_thread.run(
-                self.model_view.on_model_change, data, obj, False, request
+                self.model_view._bind_hook("on_model_change", session),
+                data,
+                obj,
+                False,
+                request,
             )
             obj = self._set_attributes_sync(session, obj, data)
             session.commit()
-            self._after_change_sync(data, obj, False, request)
+            self._after_change_sync(data, obj, False, request, session)
             return obj
 
     async def _update_async(
@@ -210,10 +228,12 @@ class Query:
         async with self.model_view.session_maker(expire_on_commit=False) as session:
             result = await session.execute(stmt)
             obj = result.scalars().first()
-            await self.model_view.on_model_change(data, obj, False, request)
+            await self.model_view._bind_hook("on_model_change", session)(
+                data, obj, False, request
+            )
             obj = await self._set_attributes_async(session, obj, data)
             await session.commit()
-            await self._after_change_async(data, obj, False, request)
+            await self._after_change_async(data, obj, False, request, session)
             return obj
 
     def _get_delete_stmt(self, pk: str) -> Select:
@@ -226,19 +246,29 @@ class Query:
     def _delete_sync(self, pk: str, request: Request) -> None:
         with self.model_view.session_maker() as session:
             obj = session.execute(self._get_delete_stmt(pk)).scalar_one_or_none()
-            anyio.from_thread.run(self.model_view.on_model_delete, obj, request)
+            anyio.from_thread.run(
+                self.model_view._bind_hook("on_model_delete", session),
+                obj,
+                request,
+            )
             session.delete(obj)
             session.commit()
-            anyio.from_thread.run(self.model_view.after_model_delete, obj, request)
+            anyio.from_thread.run(
+                self.model_view._bind_hook("after_model_delete", session),
+                obj,
+                request,
+            )
 
     async def _delete_async(self, pk: str, request: Request) -> None:
         async with self.model_view.session_maker() as session:
             result = await session.execute(self._get_delete_stmt(pk))
             obj = result.scalars().first()
-            await self.model_view.on_model_delete(obj, request)
+            await self.model_view._bind_hook("on_model_delete", session)(obj, request)
             await session.delete(obj)
             await session.commit()
-            await self.model_view.after_model_delete(obj, request)
+            await self.model_view._bind_hook("after_model_delete", session)(
+                obj, request
+            )
 
     def _get_model_object(self, data: dict[str, Any]) -> Any:
         if dataclasses.is_dataclass(self.model_view.model):
@@ -257,23 +287,29 @@ class Query:
 
         with self.model_view.session_maker(expire_on_commit=False) as session:
             anyio.from_thread.run(
-                self.model_view.on_model_change, data, obj, True, request
+                self.model_view._bind_hook("on_model_change", session),
+                data,
+                obj,
+                True,
+                request,
             )
             obj = self._set_attributes_sync(session, obj, data)
             session.add(obj)
             session.commit()
-            self._after_change_sync(data, obj, True, request)
+            self._after_change_sync(data, obj, True, request, session)
             return obj
 
     async def _insert_async(self, data: dict[str, Any], request: Request) -> Any:
         obj = self._get_model_object(data)
 
         async with self.model_view.session_maker(expire_on_commit=False) as session:
-            await self.model_view.on_model_change(data, obj, True, request)
+            await self.model_view._bind_hook("on_model_change", session)(
+                data, obj, True, request
+            )
             obj = await self._set_attributes_async(session, obj, data)
             session.add(obj)
             await session.commit()
-            await self._after_change_async(data, obj, True, request)
+            await self._after_change_async(data, obj, True, request, session)
             return obj
 
     async def delete(self, obj: Any, request: Request) -> None:

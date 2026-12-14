@@ -55,14 +55,24 @@ admin.add_view(UserAdmin)
 ```
 
 - **`FileField`** — used automatically on create/edit forms for `FileType` / `ImageType`.
-- **`file_display_formatter`** — preview and download links on list and detail pages.
+- **`file_display_formatter`** — preview and download links on list and detail pages. It is an `async def` function, so a formatter of your own that calls it must `await` it.
+
+On the edit page, a stored file of at most 256 KB is put into the file input, as if it
+was picked, when the user may also view the record's details (`can_view_details` and
+`check_can_view_details`). A larger file, one its storage cannot read, or one the user
+may not view is shown by its path only. Either way, leaving the input as it is keeps
+the stored file. Change the cap with `FileInputWidget.preload_max_size` (in bytes;
+`0` turns preloading off).
+
+The clear button next to the input empties it. On an optional field it also removes
+the stored file when the form is saved, by sending `<field_name>_checkbox`.
 
 Preview and download routes require the same permissions as the details view
 (`can_view_details`, `is_accessible`, and optional `check_can_view_details`).
 
 If you are using a `FileField` for a nullable string column, you need to explicitly handle
-`<field_name>_checkbox` in `on_model_change` by setting the column to `None` when checked.
-The checkbox isn't included in `data`, so read it from the request form. For example, for 
+`<field_name>_checkbox` in `on_model_change` by setting the column to `None` when it is set.
+The value isn't included in `data`, so read it from the request form. For example, for 
 an `image` column:
 
 ```python
@@ -99,6 +109,6 @@ class AssetAdmin(ModelView, model=Asset):
     column_formatters_detail = {Asset.url: file_display_formatter}
 ```
 
-Remote `http://` / `https://` values are rendered as external links. Local filesystem paths use the admin `file_preview` / `file_download` routes and must stay within the configured storage directory.
+Remote `http://` / `https://` values are rendered as external links. Local filesystem paths use the admin `file_preview` / `file_download` routes and must stay within the configured storage directory. A column with no storage directory, such as a plain `String` column, has its local paths refused with `403`.
 
 For complete features and API reference of the `fastapi-storages` you can visit the docs at [https://smithyhq.github.io/fastapi-storages](https://smithyhq.github.io/fastapi-storages).

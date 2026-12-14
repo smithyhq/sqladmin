@@ -10,6 +10,41 @@ class NoConverterFound(SQLAdminException):
     pass
 
 
+class ModelValidationError(SQLAdminException):
+    """Reject a create or edit from ``ModelView.on_model_change``.
+
+    Raise it from ``on_model_change`` to stop the save and show the messages
+    on the re-rendered form, which is returned with status 400.
+
+    Positional arguments are form-level messages, shown above the form.
+    Keyword arguments map a model attribute name to a message shown under
+    that field. A keyword that matches no field on the form is shown as a
+    form-level ``"name: message"`` instead, so no message is lost. With no
+    arguments, a generic ``"Validation error"`` is shown.
+
+    Usage::
+
+        ModelValidationError("Form-wide error message")
+        ModelValidationError(name="Field-level error message")
+        ModelValidationError("Form error", name="Name error", email="Email error")
+
+    Do not confuse it with ``wtforms.ValidationError``, which is meant for
+    form field validators and is not handled by this hook.
+
+    Only valid in ``on_model_change``, which runs before the database commit.
+    Raising it from ``after_model_change`` is a programming error: the change
+    is already committed, so it is re-raised as ``ImproperlyConfigured``.
+    """
+
+    def __init__(self, *form_errors: str, **field_errors: str) -> None:
+        super().__init__(
+            *form_errors,
+            *(f"{name}: {error}" for name, error in field_errors.items()),
+        )
+        self.form_errors = form_errors
+        self.field_errors = field_errors
+
+
 class ImproperlyConfigured(SQLAdminException, ValueError):
     """SQLAdmin was set up in a way that cannot work.
 

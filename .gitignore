@@ -18,3 +18,4 @@ coverage.xml
 dist/
 site/
 .idea/
+node_modules/

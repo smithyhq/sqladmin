@@ -85,6 +85,23 @@ def get_current_user_id(request: Request) -> Any:
     return getattr(request.state, _USER_ID_STATE_ATTR, None)
 
 
+def _redirect_for_htmx(request: Request, response: Response) -> Response:
+    """Turn a redirect into an ``HX-Redirect`` for htmx requests.
+
+    The browser repeats a redirected request with the same method, so a
+    ``DELETE`` sent after the session expired would reach the login page as a
+    ``DELETE``. htmx follows ``HX-Redirect`` with a normal page load instead.
+    The response is changed in place, so headers such as ``Set-Cookie`` stay.
+    """
+    location = response.headers.get("location")
+    is_redirect = 300 <= response.status_code < 400
+    if location and is_redirect and request.headers.get("HX-Request") == "true":
+        response.status_code = status.HTTP_200_OK
+        del response.headers["location"]
+        response.headers["HX-Redirect"] = location
+    return response
+
+
 def login_required(func: Callable[..., Any]) -> Callable[..., Any]:
     """Decorator to check authentication of Admin routes.
     If no authentication backend is setup, this will do nothing.
@@ -102,10 +119,14 @@ def login_required(func: Callable[..., Any]) -> Callable[..., Any]:
         if auth_backend is not None:
             response = await auth_backend.authenticate(request)
             if isinstance(response, Response):
-                return response
+                return _redirect_for_htmx(request, response)
             if not bool(response):
-                return RedirectResponse(
-                    request.url_for("admin:login"), status_code=status.HTTP_302_FOUND
+                return _redirect_for_htmx(
+                    request,
+                    RedirectResponse(
+                        request.url_for("admin:login"),
+                        status_code=status.HTTP_302_FOUND,
+                    ),
                 )
 
             setattr(

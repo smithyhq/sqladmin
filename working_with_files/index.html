@@ -1046,6 +1046,33 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api_reference/exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Exceptions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1211,13 +1238,21 @@ model converter (<code>FileField</code>). <strong>List/detail download and previ
 </code></pre></div>
 <ul>
 <li><strong><code>FileField</code></strong> — used automatically on create/edit forms for <code>FileType</code> / <code>ImageType</code>.</li>
-<li><strong><code>file_display_formatter</code></strong> — preview and download links on list and detail pages.</li>
+<li><strong><code>file_display_formatter</code></strong> — preview and download links on list and detail pages. It is an <code>async def</code> function, so a formatter of your own that calls it must <code>await</code> it.</li>
 </ul>
+<p>On the edit page, a stored file of at most 256 KB is put into the file input, as if it
+was picked, when the user may also view the record's details (<code>can_view_details</code> and
+<code>check_can_view_details</code>). A larger file, one its storage cannot read, or one the user
+may not view is shown by its path only. Either way, leaving the input as it is keeps
+the stored file. Change the cap with <code>FileInputWidget.preload_max_size</code> (in bytes;
+<code>0</code> turns preloading off).</p>
+<p>The clear button next to the input empties it. On an optional field it also removes
+the stored file when the form is saved, by sending <code>&lt;field_name&gt;_checkbox</code>.</p>
 <p>Preview and download routes require the same permissions as the details view
 (<code>can_view_details</code>, <code>is_accessible</code>, and optional <code>check_can_view_details</code>).</p>
 <p>If you are using a <code>FileField</code> for a nullable string column, you need to explicitly handle
-<code>&lt;field_name&gt;_checkbox</code> in <code>on_model_change</code> by setting the column to <code>None</code> when checked.
-The checkbox isn't included in <code>data</code>, so read it from the request form. For example, for 
+<code>&lt;field_name&gt;_checkbox</code> in <code>on_model_change</code> by setting the column to <code>None</code> when it is set.
+The value isn't included in <code>data</code>, so read it from the request form. For example, for 
 an <code>image</code> column:</p>
 <div class="highlight"><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_change</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">is_created</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
     <span class="n">form</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request</span><span class="o">.</span><span class="n">form</span><span class="p">()</span>
@@ -1246,7 +1281,7 @@ display formatter:</p>
     <span class="n">column_formatters</span> <span class="o">=</span> <span class="p">{</span><span class="n">Asset</span><span class="o">.</span><span class="n">url</span><span class="p">:</span> <span class="n">file_display_formatter</span><span class="p">}</span>
     <span class="n">column_formatters_detail</span> <span class="o">=</span> <span class="p">{</span><span class="n">Asset</span><span class="o">.</span><span class="n">url</span><span class="p">:</span> <span class="n">file_display_formatter</span><span class="p">}</span>
 </code></pre></div>
-<p>Remote <code>http://</code> / <code>https://</code> values are rendered as external links. Local filesystem paths use the admin <code>file_preview</code> / <code>file_download</code> routes and must stay within the configured storage directory.</p>
+<p>Remote <code>http://</code> / <code>https://</code> values are rendered as external links. Local filesystem paths use the admin <code>file_preview</code> / <code>file_download</code> routes and must stay within the configured storage directory. A column with no storage directory, such as a plain <code>String</code> column, has its local paths refused with <code>403</code>.</p>
 <p>For complete features and API reference of the <code>fastapi-storages</code> you can visit the docs at <a href="https://smithyhq.github.io/fastapi-storages">https://smithyhq.github.io/fastapi-storages</a>.</p>
 
 

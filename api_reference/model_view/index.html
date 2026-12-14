@@ -1770,6 +1770,33 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Exceptions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2639,26 +2666,7 @@
 
               <details class="mkdocstrings-source">
                 <summary>Source code in <code>sqladmin/models.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 279</span>
-<span class="normal"> 280</span>
-<span class="normal"> 281</span>
-<span class="normal"> 282</span>
-<span class="normal"> 283</span>
-<span class="normal"> 284</span>
-<span class="normal"> 285</span>
-<span class="normal"> 286</span>
-<span class="normal"> 287</span>
-<span class="normal"> 288</span>
-<span class="normal"> 289</span>
-<span class="normal"> 290</span>
-<span class="normal"> 291</span>
-<span class="normal"> 292</span>
-<span class="normal"> 293</span>
-<span class="normal"> 294</span>
-<span class="normal"> 295</span>
-<span class="normal"> 296</span>
-<span class="normal"> 297</span>
-<span class="normal"> 298</span>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 298</span>
 <span class="normal"> 299</span>
 <span class="normal"> 300</span>
 <span class="normal"> 301</span>
@@ -4325,7 +4333,220 @@
 <span class="normal">1962</span>
 <span class="normal">1963</span>
 <span class="normal">1964</span>
-<span class="normal">1965</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ModelView</span><span class="p">(</span><span class="n">BaseView</span><span class="p">,</span> <span class="n">metaclass</span><span class="o">=</span><span class="n">ModelViewMeta</span><span class="p">):</span>
+<span class="normal">1965</span>
+<span class="normal">1966</span>
+<span class="normal">1967</span>
+<span class="normal">1968</span>
+<span class="normal">1969</span>
+<span class="normal">1970</span>
+<span class="normal">1971</span>
+<span class="normal">1972</span>
+<span class="normal">1973</span>
+<span class="normal">1974</span>
+<span class="normal">1975</span>
+<span class="normal">1976</span>
+<span class="normal">1977</span>
+<span class="normal">1978</span>
+<span class="normal">1979</span>
+<span class="normal">1980</span>
+<span class="normal">1981</span>
+<span class="normal">1982</span>
+<span class="normal">1983</span>
+<span class="normal">1984</span>
+<span class="normal">1985</span>
+<span class="normal">1986</span>
+<span class="normal">1987</span>
+<span class="normal">1988</span>
+<span class="normal">1989</span>
+<span class="normal">1990</span>
+<span class="normal">1991</span>
+<span class="normal">1992</span>
+<span class="normal">1993</span>
+<span class="normal">1994</span>
+<span class="normal">1995</span>
+<span class="normal">1996</span>
+<span class="normal">1997</span>
+<span class="normal">1998</span>
+<span class="normal">1999</span>
+<span class="normal">2000</span>
+<span class="normal">2001</span>
+<span class="normal">2002</span>
+<span class="normal">2003</span>
+<span class="normal">2004</span>
+<span class="normal">2005</span>
+<span class="normal">2006</span>
+<span class="normal">2007</span>
+<span class="normal">2008</span>
+<span class="normal">2009</span>
+<span class="normal">2010</span>
+<span class="normal">2011</span>
+<span class="normal">2012</span>
+<span class="normal">2013</span>
+<span class="normal">2014</span>
+<span class="normal">2015</span>
+<span class="normal">2016</span>
+<span class="normal">2017</span>
+<span class="normal">2018</span>
+<span class="normal">2019</span>
+<span class="normal">2020</span>
+<span class="normal">2021</span>
+<span class="normal">2022</span>
+<span class="normal">2023</span>
+<span class="normal">2024</span>
+<span class="normal">2025</span>
+<span class="normal">2026</span>
+<span class="normal">2027</span>
+<span class="normal">2028</span>
+<span class="normal">2029</span>
+<span class="normal">2030</span>
+<span class="normal">2031</span>
+<span class="normal">2032</span>
+<span class="normal">2033</span>
+<span class="normal">2034</span>
+<span class="normal">2035</span>
+<span class="normal">2036</span>
+<span class="normal">2037</span>
+<span class="normal">2038</span>
+<span class="normal">2039</span>
+<span class="normal">2040</span>
+<span class="normal">2041</span>
+<span class="normal">2042</span>
+<span class="normal">2043</span>
+<span class="normal">2044</span>
+<span class="normal">2045</span>
+<span class="normal">2046</span>
+<span class="normal">2047</span>
+<span class="normal">2048</span>
+<span class="normal">2049</span>
+<span class="normal">2050</span>
+<span class="normal">2051</span>
+<span class="normal">2052</span>
+<span class="normal">2053</span>
+<span class="normal">2054</span>
+<span class="normal">2055</span>
+<span class="normal">2056</span>
+<span class="normal">2057</span>
+<span class="normal">2058</span>
+<span class="normal">2059</span>
+<span class="normal">2060</span>
+<span class="normal">2061</span>
+<span class="normal">2062</span>
+<span class="normal">2063</span>
+<span class="normal">2064</span>
+<span class="normal">2065</span>
+<span class="normal">2066</span>
+<span class="normal">2067</span>
+<span class="normal">2068</span>
+<span class="normal">2069</span>
+<span class="normal">2070</span>
+<span class="normal">2071</span>
+<span class="normal">2072</span>
+<span class="normal">2073</span>
+<span class="normal">2074</span>
+<span class="normal">2075</span>
+<span class="normal">2076</span>
+<span class="normal">2077</span>
+<span class="normal">2078</span>
+<span class="normal">2079</span>
+<span class="normal">2080</span>
+<span class="normal">2081</span>
+<span class="normal">2082</span>
+<span class="normal">2083</span>
+<span class="normal">2084</span>
+<span class="normal">2085</span>
+<span class="normal">2086</span>
+<span class="normal">2087</span>
+<span class="normal">2088</span>
+<span class="normal">2089</span>
+<span class="normal">2090</span>
+<span class="normal">2091</span>
+<span class="normal">2092</span>
+<span class="normal">2093</span>
+<span class="normal">2094</span>
+<span class="normal">2095</span>
+<span class="normal">2096</span>
+<span class="normal">2097</span>
+<span class="normal">2098</span>
+<span class="normal">2099</span>
+<span class="normal">2100</span>
+<span class="normal">2101</span>
+<span class="normal">2102</span>
+<span class="normal">2103</span>
+<span class="normal">2104</span>
+<span class="normal">2105</span>
+<span class="normal">2106</span>
+<span class="normal">2107</span>
+<span class="normal">2108</span>
+<span class="normal">2109</span>
+<span class="normal">2110</span>
+<span class="normal">2111</span>
+<span class="normal">2112</span>
+<span class="normal">2113</span>
+<span class="normal">2114</span>
+<span class="normal">2115</span>
+<span class="normal">2116</span>
+<span class="normal">2117</span>
+<span class="normal">2118</span>
+<span class="normal">2119</span>
+<span class="normal">2120</span>
+<span class="normal">2121</span>
+<span class="normal">2122</span>
+<span class="normal">2123</span>
+<span class="normal">2124</span>
+<span class="normal">2125</span>
+<span class="normal">2126</span>
+<span class="normal">2127</span>
+<span class="normal">2128</span>
+<span class="normal">2129</span>
+<span class="normal">2130</span>
+<span class="normal">2131</span>
+<span class="normal">2132</span>
+<span class="normal">2133</span>
+<span class="normal">2134</span>
+<span class="normal">2135</span>
+<span class="normal">2136</span>
+<span class="normal">2137</span>
+<span class="normal">2138</span>
+<span class="normal">2139</span>
+<span class="normal">2140</span>
+<span class="normal">2141</span>
+<span class="normal">2142</span>
+<span class="normal">2143</span>
+<span class="normal">2144</span>
+<span class="normal">2145</span>
+<span class="normal">2146</span>
+<span class="normal">2147</span>
+<span class="normal">2148</span>
+<span class="normal">2149</span>
+<span class="normal">2150</span>
+<span class="normal">2151</span>
+<span class="normal">2152</span>
+<span class="normal">2153</span>
+<span class="normal">2154</span>
+<span class="normal">2155</span>
+<span class="normal">2156</span>
+<span class="normal">2157</span>
+<span class="normal">2158</span>
+<span class="normal">2159</span>
+<span class="normal">2160</span>
+<span class="normal">2161</span>
+<span class="normal">2162</span>
+<span class="normal">2163</span>
+<span class="normal">2164</span>
+<span class="normal">2165</span>
+<span class="normal">2166</span>
+<span class="normal">2167</span>
+<span class="normal">2168</span>
+<span class="normal">2169</span>
+<span class="normal">2170</span>
+<span class="normal">2171</span>
+<span class="normal">2172</span>
+<span class="normal">2173</span>
+<span class="normal">2174</span>
+<span class="normal">2175</span>
+<span class="normal">2176</span>
+<span class="normal">2177</span>
+<span class="normal">2178</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ModelView</span><span class="p">(</span><span class="n">BaseView</span><span class="p">,</span> <span class="n">metaclass</span><span class="o">=</span><span class="n">ModelViewMeta</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for defining admnistrative behaviour for the model.</span>
 
 <span class="sd">    ???+ usage</span>
@@ -4343,6 +4564,7 @@
 
     <span class="c1"># Internals</span>
     <span class="n">pk_columns</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Column</span><span class="p">]]</span>
+    <span class="n">pk_attr_names</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span>
     <span class="n">session_maker</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">SESSION_MAKER</span><span class="p">]</span>
     <span class="n">is_async</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">is_model</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
@@ -4434,6 +4656,8 @@
 <span class="sd">            # `request` is a starlette.requests.Request, and is optional</span>
 <span class="sd">            pass</span>
 <span class="sd">        ```</span>
+
+<span class="sd">    The formatter can also be an `async def` function.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">page_size</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">10</span>
@@ -4570,6 +4794,8 @@
 <span class="sd">            # `request` is a starlette.requests.Request, and is optional</span>
 <span class="sd">            pass</span>
 <span class="sd">        ```</span>
+
+<span class="sd">    The formatter can also be an `async def` function.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">save_as</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
@@ -4818,11 +5044,19 @@
 <span class="sd">        ```</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
-    <span class="n">form_rules</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;List of rendering rules for model creation and edit form.</span>
-<span class="sd">    This property changes default form rendering behavior and to rearrange</span>
-<span class="sd">    order of rendered fields, add some text between fields, group them, etc.</span>
-<span class="sd">    If not set, will use default Flask-Admin form rendering logic.</span>
+    <span class="n">form_rules</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">MODEL_ATTR</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;List of model fields controlling the create and edit forms.</span>
+
+<span class="sd">    Fields can be given as strings or SQLAlchemy attributes (e.g. `User.name`).</span>
+<span class="sd">    The order of this list sets the order in which the fields are rendered.</span>
+<span class="sd">    Fields must also be part of the form columns, i.e. included in</span>
+<span class="sd">    `form_columns` if set and not excluded by `form_excluded_columns`. Unknown</span>
+<span class="sd">    names are ignored and duplicates do not render the field twice. If none of</span>
+<span class="sd">    the rules match an eligible field, `ImproperlyConfigured` is raised when</span>
+<span class="sd">    the view is initialized.</span>
+
+<span class="sd">    If set, this takes precedence over `form_create_rules` and</span>
+<span class="sd">    `form_edit_rules`. If not set, those lists are used instead.</span>
 
 <span class="sd">    ???+ example</span>
 <span class="sd">        ```python</span>
@@ -4834,11 +5068,31 @@
 <span class="sd">        ```</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
-    <span class="n">form_create_rules</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Customized rules for the create form. Cannot be specified with `form_rules`.&quot;&quot;&quot;</span>
+    <span class="n">form_create_rules</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">MODEL_ATTR</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;List of model fields controlling the create form.</span>
 
-    <span class="n">form_edit_rules</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Customized rules for the edit form. Cannot be specified with `form_rules`.&quot;&quot;&quot;</span>
+<span class="sd">    Fields can be given as strings or SQLAlchemy attributes (e.g. `User.name`).</span>
+<span class="sd">    The order of this list sets the order in which the fields are rendered.</span>
+<span class="sd">    Fields must also be part of the form columns, i.e. included in</span>
+<span class="sd">    `form_columns` if set and not excluded by `form_excluded_columns`. Unknown</span>
+<span class="sd">    names are ignored and duplicates do not render the field twice. If none of</span>
+<span class="sd">    the rules match an eligible field, `ImproperlyConfigured` is raised when</span>
+<span class="sd">    the view is initialized.</span>
+<span class="sd">    Ignored when `form_rules` is set.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">form_edit_rules</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">MODEL_ATTR</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;List of model fields controlling the edit form.</span>
+
+<span class="sd">    Fields can be given as strings or SQLAlchemy attributes (e.g. `User.name`).</span>
+<span class="sd">    The order of this list sets the order in which the fields are rendered.</span>
+<span class="sd">    Fields must also be part of the form columns, i.e. included in</span>
+<span class="sd">    `form_columns` if set and not excluded by `form_excluded_columns`. Unknown</span>
+<span class="sd">    names are ignored and duplicates do not render the field twice. If none of</span>
+<span class="sd">    the rules match an eligible field, `ImproperlyConfigured` is raised when</span>
+<span class="sd">    the view is initialized.</span>
+<span class="sd">    Ignored when `form_rules` is set.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="c1"># General options</span>
     <span class="n">column_labels</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="n">MODEL_ATTR</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -4969,9 +5223,15 @@
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_refresh_form_rules_cache</span><span class="p">()</span>
 
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">form</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_form_rules</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_form_create_rules</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_form_edit_rules</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_form_create_rules</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_form_rules</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_form_edit_rules</span><span class="p">)</span>
+
         <span class="bp">self</span><span class="o">.</span><span class="n">_custom_actions_in_list</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_custom_actions_in_detail</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_custom_actions_confirmation</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_custom_actions_methods</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;GET&quot;</span><span class="p">,</span> <span class="s2">&quot;POST&quot;</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_column_type_formatters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">column_type_formatters</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
         <span class="k">if</span> <span class="p">(</span>
@@ -4996,7 +5256,7 @@
                 <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">session</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">stmt</span><span class="p">)</span>
                 <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_arbitrary_query_sync</span><span class="p">(</span><span class="n">stmt</span><span class="p">)</span>
+            <span class="k">return</span> <span class="k">await</span> <span class="n">anyio</span><span class="o">.</span><span class="n">to_thread</span><span class="o">.</span><span class="n">run_sync</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_run_arbitrary_query_sync</span><span class="p">,</span> <span class="n">stmt</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_run_query_sync</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stmt</span><span class="p">:</span> <span class="n">ClauseElement</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">session_maker</span><span class="p">(</span><span class="n">expire_on_commit</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="k">as</span> <span class="n">session</span><span class="p">:</span>
@@ -5073,7 +5333,7 @@
 
             <span class="k">return</span> <span class="p">[(</span><span class="bp">self</span><span class="o">.</span><span class="n">column_default_sort</span><span class="p">,</span> <span class="kc">False</span><span class="p">)]</span>
 
-        <span class="k">return</span> <span class="p">[(</span><span class="n">pk</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="k">for</span> <span class="n">pk</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">pk_columns</span><span class="p">]</span>
+        <span class="k">return</span> <span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">pk_attr_names</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_default_formatter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="n">value_class</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
@@ -5289,9 +5549,16 @@
                     <span class="p">)</span>
                     <span class="n">result</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_query</span><span class="p">(</span><span class="n">stmt</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="n">fk_value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
-                        <span class="n">obj</span><span class="p">,</span> <span class="n">relation</span><span class="o">.</span><span class="n">local_remote_pairs</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="kc">None</span>
-                    <span class="p">)</span>
+                    <span class="k">try</span><span class="p">:</span>
+                        <span class="n">fk_attr</span> <span class="o">=</span> <span class="n">get_attr_key_for_column</span><span class="p">(</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">_mapper</span><span class="p">,</span> <span class="n">relation</span><span class="o">.</span><span class="n">local_remote_pairs</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+                        <span class="p">)</span>
+                    <span class="k">except</span> <span class="n">UnmappedColumnError</span><span class="p">:</span>
+                        <span class="c1"># e.g. a custom ``primaryjoin`` on a column left out</span>
+                        <span class="c1"># with ``exclude_properties``: leave the field empty.</span>
+                        <span class="n">fk_value</span> <span class="o">=</span> <span class="kc">None</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">fk_value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">fk_attr</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
                     <span class="k">if</span> <span class="n">fk_value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                         <span class="n">target_pk</span> <span class="o">=</span> <span class="n">get_primary_keys</span><span class="p">(</span><span class="n">target</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
                         <span class="n">stmt</span> <span class="o">=</span> <span class="n">select</span><span class="p">(</span><span class="n">target</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">target_pk</span> <span class="o">==</span> <span class="n">fk_value</span><span class="p">)</span>
@@ -5398,6 +5665,8 @@
             <span class="k">if</span> <span class="n">formatter</span>
             <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_default_formatter</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="p">)</span>
+        <span class="k">if</span> <span class="n">inspect_module</span><span class="o">.</span><span class="n">isawaitable</span><span class="p">(</span><span class="n">formatted_value</span><span class="p">):</span>
+            <span class="n">formatted_value</span> <span class="o">=</span> <span class="k">await</span> <span class="n">formatted_value</span>
         <span class="k">return</span> <span class="n">value</span><span class="p">,</span> <span class="n">formatted_value</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_detail_value</span><span class="p">(</span>
@@ -5418,6 +5687,8 @@
             <span class="k">if</span> <span class="n">formatter</span>
             <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_default_formatter_detail</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="p">)</span>
+        <span class="k">if</span> <span class="n">inspect_module</span><span class="o">.</span><span class="n">isawaitable</span><span class="p">(</span><span class="n">formatted_value</span><span class="p">):</span>
+            <span class="n">formatted_value</span> <span class="o">=</span> <span class="k">await</span> <span class="n">formatted_value</span>
         <span class="k">return</span> <span class="n">value</span><span class="p">,</span> <span class="n">formatted_value</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_build_column_list</span><span class="p">(</span>
@@ -5450,7 +5721,7 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_column_list</span><span class="p">(</span>
             <span class="n">include</span><span class="o">=</span><span class="n">column_list</span><span class="p">,</span>
             <span class="n">exclude</span><span class="o">=</span><span class="n">column_exclude_list</span><span class="p">,</span>
-            <span class="n">defaults</span><span class="o">=</span><span class="p">[</span><span class="n">pk</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">pk</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">pk_columns</span><span class="p">],</span>
+            <span class="n">defaults</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pk_attr_names</span><span class="p">),</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">get_details_columns</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">builtins</span><span class="o">.</span><span class="n">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -5511,22 +5782,47 @@
         <span class="p">)</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_change</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">is_created</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+        <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">is_created</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span>
+        <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="n">AsyncSession</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Perform some actions before a model is created or updated.</span>
 <span class="sd">        By default does nothing.</span>
+
+<span class="sd">        ``session`` is the SQLAlchemy session used for the change. Writes</span>
+<span class="sd">        made through it are committed together with the model change.</span>
+<span class="sd">        Overrides that do not declare a ``session`` parameter are called</span>
+<span class="sd">        without it.</span>
+
+<span class="sd">        Raise ``sqladmin.ModelValidationError`` here to reject the save and</span>
+<span class="sd">        show messages on the form. Nothing is written to the database.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">after_model_change</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">is_created</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+        <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">is_created</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span>
+        <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="n">AsyncSession</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Perform some actions after a model was created</span>
 <span class="sd">        or updated and committed to the database.</span>
+
+<span class="sd">        ``session`` is the SQLAlchemy session used for the change. It has</span>
+<span class="sd">        already been committed, so writes made through it need their own</span>
+<span class="sd">        ``commit`` and are not atomic with the model change.</span>
 
 <span class="sd">        The return value controls the HTTP response:</span>
 
 <span class="sd">        * ``None`` (default) -- redirect as usual.</span>
 <span class="sd">        * ``Response`` -- return a custom Starlette ``Response`` directly.</span>
+
+<span class="sd">        Do not raise ``ModelValidationError`` here: the change is already</span>
+<span class="sd">        committed, so it is turned into ``ImproperlyConfigured``.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">list_context</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -5599,15 +5895,56 @@
         <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_emit_audit</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s2">&quot;update&quot;</span><span class="p">,</span> <span class="n">pk</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">obj</span>
 
-    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_delete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_delete</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span>
+        <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="n">AsyncSession</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Perform some actions before a model is deleted.</span>
 <span class="sd">        By default does nothing.</span>
+
+<span class="sd">        ``session`` is the SQLAlchemy session used for the delete. Writes</span>
+<span class="sd">        made through it are committed together with the delete.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
 
-    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">after_model_delete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">after_model_delete</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span>
+        <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="n">AsyncSession</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Perform some actions after a model is deleted.</span>
 <span class="sd">        By default do nothing.</span>
+
+<span class="sd">        ``session`` has already been committed, so writes made through it</span>
+<span class="sd">        need their own ``commit`` and are not atomic with the delete.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_bind_hook</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="n">AsyncSession</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the lifecycle hook ``name``, with ``session`` bound if it takes it.</span>
+
+<span class="sd">        The session is only passed to hooks that declare a parameter named</span>
+<span class="sd">        ``session``, so overrides written before it was added keep working.</span>
+<span class="sd">        A bare ``**kwargs`` does not count: a wrapper such as a decorator</span>
+<span class="sd">        without ``functools.wraps`` would forward it to a hook that cannot</span>
+<span class="sd">        take it.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">hook</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">parameters</span> <span class="o">=</span> <span class="n">inspect_module</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">hook</span><span class="p">)</span><span class="o">.</span><span class="n">parameters</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">hook</span>
+
+        <span class="n">parameter</span> <span class="o">=</span> <span class="n">parameters</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;session&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">parameter</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="p">{</span>
+            <span class="n">inspect_module</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">POSITIONAL_OR_KEYWORD</span><span class="p">,</span>
+            <span class="n">inspect_module</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">,</span>
+        <span class="p">}:</span>
+            <span class="k">return</span> <span class="n">partial</span><span class="p">(</span><span class="n">hook</span><span class="p">,</span> <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">hook</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_authorization_actions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
         <span class="c1"># A grant for an action the view has switched off opens nothing.</span>
@@ -5707,17 +6044,18 @@
 <span class="sd">        &quot;&quot;&quot;</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">scaffold_form</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">rules</span><span class="p">:</span> <span class="n">builtins</span><span class="o">.</span><span class="n">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">rules</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">MODEL_ATTR</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">type</span><span class="p">[</span><span class="n">Form</span><span class="p">]:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">form</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">form</span>
 
+        <span class="n">only</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_form_rules</span><span class="p">(</span><span class="n">rules</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ajax_relation_names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_form_ajax_refs</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
 
         <span class="n">form</span> <span class="o">=</span> <span class="k">await</span> <span class="n">get_model_form</span><span class="p">(</span>
             <span class="n">model</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span>
             <span class="n">session_maker</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">session_maker</span><span class="p">,</span>
-            <span class="n">only</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_form_prop_names</span><span class="p">,</span>
+            <span class="n">only</span><span class="o">=</span><span class="n">only</span><span class="p">,</span>
             <span class="n">column_labels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_column_labels</span><span class="p">,</span>
             <span class="n">form_args</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">form_args</span><span class="p">,</span>
             <span class="n">form_widget_args</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">form_widget_args</span><span class="p">,</span>
@@ -5727,8 +6065,6 @@
             <span class="n">form_include_pk</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">form_include_pk</span><span class="p">,</span>
             <span class="n">form_converter</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">form_converter</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="k">if</span> <span class="n">rules</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_validate_form_class</span><span class="p">(</span><span class="n">rules</span><span class="p">,</span> <span class="n">form</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">form</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">search_placeholder</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -5758,11 +6094,17 @@
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Join relationship paths and return the statement and target model.</span>
 
 <span class="sd">        Navigates through a dotted relationship path (e.g. ``user.profile.role``)</span>
-<span class="sd">        and joins each segment via its relationship attribute, which lets</span>
+<span class="sd">        and outer-joins each segment via its relationship attribute, which lets</span>
 <span class="sd">        SQLAlchemy pick the correct foreign key when a model has multiple</span>
-<span class="sd">        relationships to the same target. Paths are tracked to avoid duplicate</span>
-<span class="sd">        joins within a single call; SQLAlchemy itself dedupes joins on the same</span>
-<span class="sd">        relationship attribute across calls.</span>
+<span class="sd">        relationships to the same target, and keeps rows without a related</span>
+<span class="sd">        object. Paths are tracked to avoid duplicate joins within a single call;</span>
+<span class="sd">        SQLAlchemy itself dedupes joins on the same relationship attribute</span>
+<span class="sd">        across calls.</span>
+
+<span class="sd">        Only to-one paths should be joined here. Joining a collection, inner or</span>
+<span class="sd">        outer, repeats the parent row once per child (an inner join also drops</span>
+<span class="sd">        parents without children), so to-many paths are handled with EXISTS in</span>
+<span class="sd">        ``search_query`` and with a correlated aggregate in ``sort_query``.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span>
         <span class="n">parts</span> <span class="o">=</span> <span class="n">field_path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)</span>
@@ -5774,12 +6116,77 @@
             <span class="n">next_model</span> <span class="o">=</span> <span class="n">relationship_attr</span><span class="o">.</span><span class="n">mapper</span><span class="o">.</span><span class="n">class_</span>
 
             <span class="k">if</span> <span class="n">current_path</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">joined_paths</span><span class="p">:</span>
-                <span class="n">stmt</span> <span class="o">=</span> <span class="n">stmt</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">relationship_attr</span><span class="p">)</span>
+                <span class="n">stmt</span> <span class="o">=</span> <span class="n">stmt</span><span class="o">.</span><span class="n">outerjoin</span><span class="p">(</span><span class="n">relationship_attr</span><span class="p">)</span>
                 <span class="n">joined_paths</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">current_path</span><span class="p">)</span>
 
             <span class="n">model</span> <span class="o">=</span> <span class="n">next_model</span>
 
         <span class="k">return</span> <span class="n">stmt</span><span class="p">,</span> <span class="n">model</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_is_to_one</span><span class="p">(</span><span class="n">relationship_attr</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="ow">not</span> <span class="n">relationship_attr</span><span class="o">.</span><span class="n">property</span><span class="o">.</span><span class="n">uselist</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_path_has_to_many</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">field_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return True if any relationship segment of the path is a collection.&quot;&quot;&quot;</span>
+        <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span>
+        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">field_path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="n">relationship_attr</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">part</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_to_one</span><span class="p">(</span><span class="n">relationship_attr</span><span class="p">):</span>
+                <span class="k">return</span> <span class="kc">True</span>
+            <span class="n">model</span> <span class="o">=</span> <span class="n">relationship_attr</span><span class="o">.</span><span class="n">mapper</span><span class="o">.</span><span class="n">class_</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_search_expression_any</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">parts</span><span class="p">:</span> <span class="n">builtins</span><span class="o">.</span><span class="n">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">term</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ColumnElement</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build an EXISTS-based search predicate for a relationship path.</span>
+
+<span class="sd">        Collections use ``rel.any(...)`` and to-one relationships use</span>
+<span class="sd">        ``rel.has(...)``, so the parent row is neither dropped when it has no</span>
+<span class="sd">        related object nor repeated once per matching child.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">String</span><span class="p">)</span><span class="o">.</span><span class="n">ilike</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;%</span><span class="si">{</span><span class="n">term</span><span class="si">}</span><span class="s2">%&quot;</span><span class="p">)</span>
+
+        <span class="n">relationship_attr</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">inner</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search_expression_any</span><span class="p">(</span>
+            <span class="n">relationship_attr</span><span class="o">.</span><span class="n">mapper</span><span class="o">.</span><span class="n">class_</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">term</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_to_one</span><span class="p">(</span><span class="n">relationship_attr</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">relationship_attr</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">inner</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">relationship_attr</span><span class="o">.</span><span class="n">has</span><span class="p">(</span><span class="n">inner</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_sort_expression_aggregate</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">field_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">is_desc</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ColumnElement</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a correlated MIN/MAX subquery for a path through a collection.</span>
+
+<span class="sd">        Each parent row gets a single sort value (the smallest child value for</span>
+<span class="sd">        ascending, the largest for descending), so the parent is neither</span>
+<span class="sd">        dropped when it has no children nor repeated once per child.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">field_path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)</span>
+        <span class="n">root</span> <span class="o">=</span> <span class="n">aliased</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
+        <span class="n">current</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">root</span>
+        <span class="n">joins</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="n">relationship_attr</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">part</span><span class="p">)</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="n">aliased</span><span class="p">(</span><span class="n">relationship_attr</span><span class="o">.</span><span class="n">mapper</span><span class="o">.</span><span class="n">class_</span><span class="p">)</span>
+            <span class="n">joins</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">relationship_attr</span><span class="o">.</span><span class="n">of_type</span><span class="p">(</span><span class="n">target</span><span class="p">))</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">target</span>
+
+        <span class="n">aggregate</span> <span class="o">=</span> <span class="n">func</span><span class="o">.</span><span class="n">max</span> <span class="k">if</span> <span class="n">is_desc</span> <span class="k">else</span> <span class="n">func</span><span class="o">.</span><span class="n">min</span>
+        <span class="n">subquery</span> <span class="o">=</span> <span class="n">select</span><span class="p">(</span><span class="n">aggregate</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])))</span><span class="o">.</span><span class="n">select_from</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">join</span> <span class="ow">in</span> <span class="n">joins</span><span class="p">:</span>
+            <span class="n">subquery</span> <span class="o">=</span> <span class="n">subquery</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">join</span><span class="p">)</span>
+
+        <span class="n">mapper</span> <span class="o">=</span> <span class="n">inspect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">mapper</span><span class="o">.</span><span class="n">primary_key</span><span class="p">:</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="n">mapper</span><span class="o">.</span><span class="n">get_property_by_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span><span class="o">.</span><span class="n">key</span>
+            <span class="n">subquery</span> <span class="o">=</span> <span class="n">subquery</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="n">key</span><span class="p">))</span>
+
+        <span class="k">return</span> <span class="n">subquery</span><span class="o">.</span><span class="n">correlate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="n">scalar_subquery</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">search_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stmt</span><span class="p">:</span> <span class="n">Select</span><span class="p">,</span> <span class="n">term</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Specify the search query given the SQLAlchemy statement</span>
@@ -5795,8 +6202,12 @@
         <span class="n">joined_paths</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
 
         <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search_fields</span><span class="p">:</span>
-            <span class="n">stmt</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_join_relationship_paths</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">joined_paths</span><span class="p">)</span>
             <span class="n">parts</span> <span class="o">=</span> <span class="n">field</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_path_has_to_many</span><span class="p">(</span><span class="n">field</span><span class="p">):</span>
+                <span class="n">expressions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_search_expression_any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="n">parts</span><span class="p">,</span> <span class="n">term</span><span class="p">))</span>
+                <span class="k">continue</span>
+
+            <span class="n">stmt</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_join_relationship_paths</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">joined_paths</span><span class="p">)</span>
             <span class="n">field_attr</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
             <span class="n">expressions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="n">field_attr</span><span class="p">,</span> <span class="n">String</span><span class="p">)</span><span class="o">.</span><span class="n">ilike</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;%</span><span class="si">{</span><span class="n">term</span><span class="si">}</span><span class="s2">%&quot;</span><span class="p">))</span>
 
@@ -5882,13 +6293,15 @@
 
         <span class="k">for</span> <span class="n">sort_field</span><span class="p">,</span> <span class="n">is_desc</span> <span class="ow">in</span> <span class="n">sort_fields</span><span class="p">:</span>
             <span class="n">field_path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_prop_name</span><span class="p">(</span><span class="n">sort_field</span><span class="p">)</span>
-            <span class="n">stmt</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_join_relationship_paths</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="n">field_path</span><span class="p">,</span> <span class="n">joined_paths</span><span class="p">)</span>
-            <span class="n">parts</span> <span class="o">=</span> <span class="n">field_path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)</span>
-
-            <span class="k">if</span> <span class="n">is_desc</span><span class="p">:</span>
-                <span class="n">stmt</span> <span class="o">=</span> <span class="n">stmt</span><span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="n">desc</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])))</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_path_has_to_many</span><span class="p">(</span><span class="n">field_path</span><span class="p">):</span>
+                <span class="n">expression</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sort_expression_aggregate</span><span class="p">(</span><span class="n">field_path</span><span class="p">,</span> <span class="n">is_desc</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">stmt</span> <span class="o">=</span> <span class="n">stmt</span><span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="n">asc</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])))</span>
+                <span class="n">stmt</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_join_relationship_paths</span><span class="p">(</span>
+                    <span class="n">stmt</span><span class="p">,</span> <span class="n">field_path</span><span class="p">,</span> <span class="n">joined_paths</span>
+                <span class="p">)</span>
+                <span class="n">expression</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">field_path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+
+            <span class="n">stmt</span> <span class="o">=</span> <span class="n">stmt</span><span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="n">desc</span><span class="p">(</span><span class="n">expression</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_desc</span> <span class="k">else</span> <span class="n">asc</span><span class="p">(</span><span class="n">expression</span><span class="p">))</span>
 
         <span class="k">return</span> <span class="n">stmt</span>
 
@@ -5996,22 +6409,24 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_form_create_rules</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">form_create_rules</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_form_edit_rules</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">form_edit_rules</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_form_class</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">ruleset</span><span class="p">:</span> <span class="n">builtins</span><span class="o">.</span><span class="n">list</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span> <span class="n">form_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Form</span><span class="p">]</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">form_fields</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">obj</span> <span class="ow">in</span> <span class="n">form_class</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">UnboundField</span><span class="p">):</span>
-                <span class="n">form_fields</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_form_rules</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">rules</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">MODEL_ATTR</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">builtins</span><span class="o">.</span><span class="n">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">rules</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_form_prop_names</span>
 
-        <span class="n">missing_fields</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">if</span> <span class="n">ruleset</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">field_name</span> <span class="ow">in</span> <span class="n">form_fields</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">field_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ruleset</span><span class="p">:</span>
-                    <span class="n">missing_fields</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">field_name</span><span class="p">)</span>
+        <span class="n">eligible</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_form_prop_names</span><span class="p">)</span>
+        <span class="n">normalized</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_get_prop_name</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">rules</span><span class="p">)</span>
+        <span class="n">only</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">normalized</span><span class="p">)</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">eligible</span><span class="p">]</span>
 
-        <span class="k">for</span> <span class="n">field_name</span> <span class="ow">in</span> <span class="n">missing_fields</span><span class="p">:</span>
-            <span class="nb">delattr</span><span class="p">(</span><span class="n">form_class</span><span class="p">,</span> <span class="n">field_name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">only</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ImproperlyConfigured</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> form rules do not match any eligible &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;form field. Configured rules: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">rules</span><span class="p">)</span><span class="si">}</span><span class="s2">. &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;Eligible fields: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_form_prop_names</span><span class="si">}</span><span class="s2">.&quot;</span>
+            <span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">only</span>
 </code></pre></div></td></tr></table></div>
               </details>
 
@@ -6262,6 +6677,7 @@ Columns can either be string names or SQLAlchemy columns.</p>
     <span class="k">pass</span>
 </code></pre></div>
 </details>
+<p>The formatter can also be an <code>async def</code> function.</p>
 
     </div>
 
@@ -6301,6 +6717,7 @@ Columns can either be string names or SQLAlchemy columns.</p>
     <span class="k">pass</span>
 </code></pre></div>
 </details>
+<p>The formatter can also be an <code>async def</code> function.</p>
 
     </div>
 
@@ -7214,10 +7631,16 @@ Useful if you want to add custom form conversion in addition to the defaults.</p
 
     <div class="doc doc-contents ">
 
-        <p>List of rendering rules for model creation and edit form.
-This property changes default form rendering behavior and to rearrange
-order of rendered fields, add some text between fields, group them, etc.
-If not set, will use default Flask-Admin form rendering logic.</p>
+        <p>List of model fields controlling the create and edit forms.</p>
+<p>Fields can be given as strings or SQLAlchemy attributes (e.g. <code>User.name</code>).
+The order of this list sets the order in which the fields are rendered.
+Fields must also be part of the form columns, i.e. included in
+<code>form_columns</code> if set and not excluded by <code>form_excluded_columns</code>. Unknown
+names are ignored and duplicates do not render the field twice. If none of
+the rules match an eligible field, <code>ImproperlyConfigured</code> is raised when
+the view is initialized.</p>
+<p>If set, this takes precedence over <code>form_create_rules</code> and
+<code>form_edit_rules</code>. If not set, those lists are used instead.</p>
 <details class="example" open="open">
 <summary>Example</summary>
 <div class="highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">UserAdmin</span><span class="p">(</span><span class="n">ModelAdmin</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="n">User</span><span class="p">):</span>
@@ -7248,7 +7671,15 @@ If not set, will use default Flask-Admin form rendering logic.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Customized rules for the create form. Cannot be specified with <code>form_rules</code>.</p>
+        <p>List of model fields controlling the create form.</p>
+<p>Fields can be given as strings or SQLAlchemy attributes (e.g. <code>User.name</code>).
+The order of this list sets the order in which the fields are rendered.
+Fields must also be part of the form columns, i.e. included in
+<code>form_columns</code> if set and not excluded by <code>form_excluded_columns</code>. Unknown
+names are ignored and duplicates do not render the field twice. If none of
+the rules match an eligible field, <code>ImproperlyConfigured</code> is raised when
+the view is initialized.
+Ignored when <code>form_rules</code> is set.</p>
 
     </div>
 
@@ -7270,7 +7701,15 @@ If not set, will use default Flask-Admin form rendering logic.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Customized rules for the edit form. Cannot be specified with <code>form_rules</code>.</p>
+        <p>List of model fields controlling the edit form.</p>
+<p>Fields can be given as strings or SQLAlchemy attributes (e.g. <code>User.name</code>).
+The order of this list sets the order in which the fields are rendered.
+Fields must also be part of the form columns, i.e. included in
+<code>form_columns</code> if set and not excluded by <code>form_excluded_columns</code>. Unknown
+names are ignored and duplicates do not render the field twice. If none of
+the rules match an eligible field, <code>ImproperlyConfigured</code> is raised when
+the view is initialized.
+Ignored when <code>form_rules</code> is set.</p>
 
     </div>
 
@@ -7294,9 +7733,10 @@ If not set, will use default Flask-Admin form rendering logic.</p>
 
         <p>Dictionary of value type formatters to be used in the list view.</p>
 <p>By default, two types are formatted:</p>
-<div class="highlight"><pre><span></span><code>- None will be displayed as an empty string
+<div class="codehilite"><pre><span></span><code>- None will be displayed as an empty string
 - bool will be displayed as a checkmark if it is True otherwise as an X.
 </code></pre></div>
+
 <p>If you don't like the default behavior and don't want any type formatters applied,
 just override this property with an empty dictionary:</p>
 <details class="example" open="open">
@@ -7328,9 +7768,10 @@ just override this property with an empty dictionary:</p>
 
         <p>Dictionary of value type formatters to be used in the details view.</p>
 <p>By default, two types are formatted:</p>
-<div class="highlight"><pre><span></span><code>- None will be displayed as an empty string
+<div class="codehilite"><pre><span></span><code>- None will be displayed as an empty string
 - bool will be displayed as a checkmark if it is True otherwise as an X.
 </code></pre></div>
+
 <p>If you don't like the default behavior and don't want any type formatters applied,
 just override this property with an empty dictionary:</p>
 <details class="example" open="open">
@@ -7455,23 +7896,23 @@ If you set <code>save_as_continue=False</code>, the redirect will be to the list
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1685</span>
-<span class="normal">1686</span>
-<span class="normal">1687</span>
-<span class="normal">1688</span>
-<span class="normal">1689</span>
-<span class="normal">1690</span>
-<span class="normal">1691</span>
-<span class="normal">1692</span>
-<span class="normal">1693</span>
-<span class="normal">1694</span>
-<span class="normal">1695</span>
-<span class="normal">1696</span>
-<span class="normal">1697</span>
-<span class="normal">1698</span>
-<span class="normal">1699</span>
-<span class="normal">1700</span>
-<span class="normal">1701</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">search_placeholder</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1819</span>
+<span class="normal">1820</span>
+<span class="normal">1821</span>
+<span class="normal">1822</span>
+<span class="normal">1823</span>
+<span class="normal">1824</span>
+<span class="normal">1825</span>
+<span class="normal">1826</span>
+<span class="normal">1827</span>
+<span class="normal">1828</span>
+<span class="normal">1829</span>
+<span class="normal">1830</span>
+<span class="normal">1831</span>
+<span class="normal">1832</span>
+<span class="normal">1833</span>
+<span class="normal">1834</span>
+<span class="normal">1835</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">search_placeholder</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return search placeholder text.</span>
 
 <span class="sd">    ???+ example</span>
@@ -7514,11 +7955,11 @@ If you set <code>save_as_continue=False</code>, the redirect will be to the list
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1649</span>
-<span class="normal">1650</span>
-<span class="normal">1651</span>
-<span class="normal">1652</span>
-<span class="normal">1653</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_can_import</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1784</span>
+<span class="normal">1785</span>
+<span class="normal">1786</span>
+<span class="normal">1787</span>
+<span class="normal">1788</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_can_import</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    You can add a custom model attribute checker before import.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
@@ -7547,19 +7988,19 @@ additional filters.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1788</span>
-<span class="normal">1789</span>
-<span class="normal">1790</span>
-<span class="normal">1791</span>
-<span class="normal">1792</span>
-<span class="normal">1793</span>
-<span class="normal">1794</span>
-<span class="normal">1795</span>
-<span class="normal">1796</span>
-<span class="normal">1797</span>
-<span class="normal">1798</span>
-<span class="normal">1799</span>
-<span class="normal">1800</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">form_edit_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1997</span>
+<span class="normal">1998</span>
+<span class="normal">1999</span>
+<span class="normal">2000</span>
+<span class="normal">2001</span>
+<span class="normal">2002</span>
+<span class="normal">2003</span>
+<span class="normal">2004</span>
+<span class="normal">2005</span>
+<span class="normal">2006</span>
+<span class="normal">2007</span>
+<span class="normal">2008</span>
+<span class="normal">2009</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">form_edit_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    The SQLAlchemy select expression used for the edit form page which can be</span>
 <span class="sd">    customized. By default it will select the object by primary key(s) without any</span>
@@ -7595,13 +8036,13 @@ By default it will select all objects without any filters.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1756</span>
-<span class="normal">1757</span>
-<span class="normal">1758</span>
-<span class="normal">1759</span>
-<span class="normal">1760</span>
-<span class="normal">1761</span>
-<span class="normal">1762</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">list_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1965</span>
+<span class="normal">1966</span>
+<span class="normal">1967</span>
+<span class="normal">1968</span>
+<span class="normal">1969</span>
+<span class="normal">1970</span>
+<span class="normal">1971</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">list_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    The SQLAlchemy select expression used for the list page which can be customized.</span>
 <span class="sd">    By default it will select all objects without any filters.</span>
@@ -7632,14 +8073,14 @@ By default it will select all objects without any filters.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1802</span>
-<span class="normal">1803</span>
-<span class="normal">1804</span>
-<span class="normal">1805</span>
-<span class="normal">1806</span>
-<span class="normal">1807</span>
-<span class="normal">1808</span>
-<span class="normal">1809</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">count_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2011</span>
+<span class="normal">2012</span>
+<span class="normal">2013</span>
+<span class="normal">2014</span>
+<span class="normal">2015</span>
+<span class="normal">2016</span>
+<span class="normal">2017</span>
+<span class="normal">2018</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">count_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    The SQLAlchemy select expression used for the count query</span>
 <span class="sd">    which can be customized.</span>
@@ -7673,26 +8114,30 @@ It can be used for doing more complex queries like JSON objects. For example:</p
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1735</span>
-<span class="normal">1736</span>
-<span class="normal">1737</span>
-<span class="normal">1738</span>
-<span class="normal">1739</span>
-<span class="normal">1740</span>
-<span class="normal">1741</span>
-<span class="normal">1742</span>
-<span class="normal">1743</span>
-<span class="normal">1744</span>
-<span class="normal">1745</span>
-<span class="normal">1746</span>
-<span class="normal">1747</span>
-<span class="normal">1748</span>
-<span class="normal">1749</span>
-<span class="normal">1750</span>
-<span class="normal">1751</span>
-<span class="normal">1752</span>
-<span class="normal">1753</span>
-<span class="normal">1754</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">search_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stmt</span><span class="p">:</span> <span class="n">Select</span><span class="p">,</span> <span class="n">term</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1940</span>
+<span class="normal">1941</span>
+<span class="normal">1942</span>
+<span class="normal">1943</span>
+<span class="normal">1944</span>
+<span class="normal">1945</span>
+<span class="normal">1946</span>
+<span class="normal">1947</span>
+<span class="normal">1948</span>
+<span class="normal">1949</span>
+<span class="normal">1950</span>
+<span class="normal">1951</span>
+<span class="normal">1952</span>
+<span class="normal">1953</span>
+<span class="normal">1954</span>
+<span class="normal">1955</span>
+<span class="normal">1956</span>
+<span class="normal">1957</span>
+<span class="normal">1958</span>
+<span class="normal">1959</span>
+<span class="normal">1960</span>
+<span class="normal">1961</span>
+<span class="normal">1962</span>
+<span class="normal">1963</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">search_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stmt</span><span class="p">:</span> <span class="n">Select</span><span class="p">,</span> <span class="n">term</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Specify the search query given the SQLAlchemy statement</span>
 <span class="sd">    and term to search for.</span>
 <span class="sd">    It can be used for doing more complex queries like JSON objects. For example:</span>
@@ -7706,8 +8151,12 @@ It can be used for doing more complex queries like JSON objects. For example:</p
     <span class="n">joined_paths</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
 
     <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search_fields</span><span class="p">:</span>
-        <span class="n">stmt</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_join_relationship_paths</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">joined_paths</span><span class="p">)</span>
         <span class="n">parts</span> <span class="o">=</span> <span class="n">field</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_path_has_to_many</span><span class="p">(</span><span class="n">field</span><span class="p">):</span>
+            <span class="n">expressions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_search_expression_any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="n">parts</span><span class="p">,</span> <span class="n">term</span><span class="p">))</span>
+            <span class="k">continue</span>
+
+        <span class="n">stmt</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_join_relationship_paths</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">joined_paths</span><span class="p">)</span>
         <span class="n">field_attr</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
         <span class="n">expressions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="n">field_attr</span><span class="p">,</span> <span class="n">String</span><span class="p">)</span><span class="o">.</span><span class="n">ilike</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;%</span><span class="si">{</span><span class="n">term</span><span class="si">}</span><span class="s2">%&quot;</span><span class="p">))</span>
 
@@ -7737,40 +8186,42 @@ By default, sorting takes place by default fields.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1811</span>
-<span class="normal">1812</span>
-<span class="normal">1813</span>
-<span class="normal">1814</span>
-<span class="normal">1815</span>
-<span class="normal">1816</span>
-<span class="normal">1817</span>
-<span class="normal">1818</span>
-<span class="normal">1819</span>
-<span class="normal">1820</span>
-<span class="normal">1821</span>
-<span class="normal">1822</span>
-<span class="normal">1823</span>
-<span class="normal">1824</span>
-<span class="normal">1825</span>
-<span class="normal">1826</span>
-<span class="normal">1827</span>
-<span class="normal">1828</span>
-<span class="normal">1829</span>
-<span class="normal">1830</span>
-<span class="normal">1831</span>
-<span class="normal">1832</span>
-<span class="normal">1833</span>
-<span class="normal">1834</span>
-<span class="normal">1835</span>
-<span class="normal">1836</span>
-<span class="normal">1837</span>
-<span class="normal">1838</span>
-<span class="normal">1839</span>
-<span class="normal">1840</span>
-<span class="normal">1841</span>
-<span class="normal">1842</span>
-<span class="normal">1843</span>
-<span class="normal">1844</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">sort_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stmt</span><span class="p">:</span> <span class="n">Select</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2020</span>
+<span class="normal">2021</span>
+<span class="normal">2022</span>
+<span class="normal">2023</span>
+<span class="normal">2024</span>
+<span class="normal">2025</span>
+<span class="normal">2026</span>
+<span class="normal">2027</span>
+<span class="normal">2028</span>
+<span class="normal">2029</span>
+<span class="normal">2030</span>
+<span class="normal">2031</span>
+<span class="normal">2032</span>
+<span class="normal">2033</span>
+<span class="normal">2034</span>
+<span class="normal">2035</span>
+<span class="normal">2036</span>
+<span class="normal">2037</span>
+<span class="normal">2038</span>
+<span class="normal">2039</span>
+<span class="normal">2040</span>
+<span class="normal">2041</span>
+<span class="normal">2042</span>
+<span class="normal">2043</span>
+<span class="normal">2044</span>
+<span class="normal">2045</span>
+<span class="normal">2046</span>
+<span class="normal">2047</span>
+<span class="normal">2048</span>
+<span class="normal">2049</span>
+<span class="normal">2050</span>
+<span class="normal">2051</span>
+<span class="normal">2052</span>
+<span class="normal">2053</span>
+<span class="normal">2054</span>
+<span class="normal">2055</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">sort_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stmt</span><span class="p">:</span> <span class="n">Select</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    A method that is called every time the fields are sorted</span>
 <span class="sd">    and that can be customized.</span>
@@ -7795,13 +8246,15 @@ By default, sorting takes place by default fields.</p>
 
     <span class="k">for</span> <span class="n">sort_field</span><span class="p">,</span> <span class="n">is_desc</span> <span class="ow">in</span> <span class="n">sort_fields</span><span class="p">:</span>
         <span class="n">field_path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_prop_name</span><span class="p">(</span><span class="n">sort_field</span><span class="p">)</span>
-        <span class="n">stmt</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_join_relationship_paths</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="n">field_path</span><span class="p">,</span> <span class="n">joined_paths</span><span class="p">)</span>
-        <span class="n">parts</span> <span class="o">=</span> <span class="n">field_path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">is_desc</span><span class="p">:</span>
-            <span class="n">stmt</span> <span class="o">=</span> <span class="n">stmt</span><span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="n">desc</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])))</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_path_has_to_many</span><span class="p">(</span><span class="n">field_path</span><span class="p">):</span>
+            <span class="n">expression</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sort_expression_aggregate</span><span class="p">(</span><span class="n">field_path</span><span class="p">,</span> <span class="n">is_desc</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">stmt</span> <span class="o">=</span> <span class="n">stmt</span><span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="n">asc</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])))</span>
+            <span class="n">stmt</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_join_relationship_paths</span><span class="p">(</span>
+                <span class="n">stmt</span><span class="p">,</span> <span class="n">field_path</span><span class="p">,</span> <span class="n">joined_paths</span>
+            <span class="p">)</span>
+            <span class="n">expression</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">field_path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+
+        <span class="n">stmt</span> <span class="o">=</span> <span class="n">stmt</span><span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="n">desc</span><span class="p">(</span><span class="n">expression</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_desc</span> <span class="k">else</span> <span class="n">asc</span><span class="p">(</span><span class="n">expression</span><span class="p">))</span>
 
     <span class="k">return</span> <span class="n">stmt</span>
 </code></pre></div></td></tr></table></div>
@@ -7827,13 +8280,13 @@ customized. By default it will select all objects without any filters.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1764</span>
-<span class="normal">1765</span>
-<span class="normal">1766</span>
-<span class="normal">1767</span>
-<span class="normal">1768</span>
-<span class="normal">1769</span>
-<span class="normal">1770</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">details_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1973</span>
+<span class="normal">1974</span>
+<span class="normal">1975</span>
+<span class="normal">1976</span>
+<span class="normal">1977</span>
+<span class="normal">1978</span>
+<span class="normal">1979</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">details_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Select</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    The SQLAlchemy select expression used for the details page which can be</span>
 <span class="sd">    customized. By default it will select all objects without any filters.</span>
@@ -7850,7 +8303,7 @@ customized. By default it will select all objects without any filters.</p>
 
 
 <h2 id="sqladmin.models.ModelView.on_model_change" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">on_model_change</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">is_created</span><span class="p">,</span> <span class="n">request</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">on_model_change</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">is_created</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">session</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-async"><code>async</code></small>
@@ -7863,20 +8316,52 @@ customized. By default it will select all objects without any filters.</p>
 
         <p>Perform some actions before a model is created or updated.
 By default does nothing.</p>
+<p><code>session</code> is the SQLAlchemy session used for the change. Writes
+made through it are committed together with the model change.
+Overrides that do not declare a <code>session</code> parameter are called
+without it.</p>
+<p>Raise <code>sqladmin.ModelValidationError</code> here to reject the save and
+show messages on the form. Nothing is written to the database.</p>
 
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1464</span>
-<span class="normal">1465</span>
-<span class="normal">1466</span>
-<span class="normal">1467</span>
-<span class="normal">1468</span>
-<span class="normal">1469</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_change</span><span class="p">(</span>
-    <span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">is_created</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1533</span>
+<span class="normal">1534</span>
+<span class="normal">1535</span>
+<span class="normal">1536</span>
+<span class="normal">1537</span>
+<span class="normal">1538</span>
+<span class="normal">1539</span>
+<span class="normal">1540</span>
+<span class="normal">1541</span>
+<span class="normal">1542</span>
+<span class="normal">1543</span>
+<span class="normal">1544</span>
+<span class="normal">1545</span>
+<span class="normal">1546</span>
+<span class="normal">1547</span>
+<span class="normal">1548</span>
+<span class="normal">1549</span>
+<span class="normal">1550</span>
+<span class="normal">1551</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_change</span><span class="p">(</span>
+    <span class="bp">self</span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">is_created</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span>
+    <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="n">AsyncSession</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Perform some actions before a model is created or updated.</span>
 <span class="sd">    By default does nothing.</span>
+
+<span class="sd">    ``session`` is the SQLAlchemy session used for the change. Writes</span>
+<span class="sd">    made through it are committed together with the model change.</span>
+<span class="sd">    Overrides that do not declare a ``session`` parameter are called</span>
+<span class="sd">    without it.</span>
+
+<span class="sd">    Raise ``sqladmin.ModelValidationError`` here to reject the save and</span>
+<span class="sd">    show messages on the form. Nothing is written to the database.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 </code></pre></div></td></tr></table></div>
             </details>
@@ -7888,7 +8373,7 @@ By default does nothing.</p>
 
 
 <h2 id="sqladmin.models.ModelView.after_model_change" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">after_model_change</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">is_created</span><span class="p">,</span> <span class="n">request</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">after_model_change</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">is_created</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">session</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-async"><code>async</code></small>
@@ -7901,35 +8386,64 @@ By default does nothing.</p>
 
         <p>Perform some actions after a model was created
 or updated and committed to the database.</p>
+<p><code>session</code> is the SQLAlchemy session used for the change. It has
+already been committed, so writes made through it need their own
+<code>commit</code> and are not atomic with the model change.</p>
 <p>The return value controls the HTTP response:</p>
 <ul>
 <li><code>None</code> (default) -- redirect as usual.</li>
 <li><code>Response</code> -- return a custom Starlette <code>Response</code> directly.</li>
 </ul>
+<p>Do not raise <code>ModelValidationError</code> here: the change is already
+committed, so it is turned into <code>ImproperlyConfigured</code>.</p>
 
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1471</span>
-<span class="normal">1472</span>
-<span class="normal">1473</span>
-<span class="normal">1474</span>
-<span class="normal">1475</span>
-<span class="normal">1476</span>
-<span class="normal">1477</span>
-<span class="normal">1478</span>
-<span class="normal">1479</span>
-<span class="normal">1480</span>
-<span class="normal">1481</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">after_model_change</span><span class="p">(</span>
-    <span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">is_created</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1553</span>
+<span class="normal">1554</span>
+<span class="normal">1555</span>
+<span class="normal">1556</span>
+<span class="normal">1557</span>
+<span class="normal">1558</span>
+<span class="normal">1559</span>
+<span class="normal">1560</span>
+<span class="normal">1561</span>
+<span class="normal">1562</span>
+<span class="normal">1563</span>
+<span class="normal">1564</span>
+<span class="normal">1565</span>
+<span class="normal">1566</span>
+<span class="normal">1567</span>
+<span class="normal">1568</span>
+<span class="normal">1569</span>
+<span class="normal">1570</span>
+<span class="normal">1571</span>
+<span class="normal">1572</span>
+<span class="normal">1573</span>
+<span class="normal">1574</span>
+<span class="normal">1575</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">after_model_change</span><span class="p">(</span>
+    <span class="bp">self</span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">is_created</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span>
+    <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="n">AsyncSession</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Perform some actions after a model was created</span>
 <span class="sd">    or updated and committed to the database.</span>
+
+<span class="sd">    ``session`` is the SQLAlchemy session used for the change. It has</span>
+<span class="sd">    already been committed, so writes made through it need their own</span>
+<span class="sd">    ``commit`` and are not atomic with the model change.</span>
 
 <span class="sd">    The return value controls the HTTP response:</span>
 
 <span class="sd">    * ``None`` (default) -- redirect as usual.</span>
 <span class="sd">    * ``Response`` -- return a custom Starlette ``Response`` directly.</span>
+
+<span class="sd">    Do not raise ``ModelValidationError`` here: the change is already</span>
+<span class="sd">    committed, so it is turned into ``ImproperlyConfigured``.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 </code></pre></div></td></tr></table></div>
             </details>
@@ -7958,10 +8472,10 @@ By default does nothing.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1655</span>
-<span class="normal">1656</span>
-<span class="normal">1657</span>
-<span class="normal">1658</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_import_row</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1790</span>
+<span class="normal">1791</span>
+<span class="normal">1792</span>
+<span class="normal">1793</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_import_row</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Perform some actions on a validated import row before it is persisted.</span>
 <span class="sd">    By default does nothing.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
@@ -7975,7 +8489,7 @@ By default does nothing.</p>
 
 
 <h2 id="sqladmin.models.ModelView.on_model_delete" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">on_model_delete</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">request</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">on_model_delete</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">session</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-async"><code>async</code></small>
@@ -7988,16 +8502,34 @@ By default does nothing.</p>
 
         <p>Perform some actions before a model is deleted.
 By default does nothing.</p>
+<p><code>session</code> is the SQLAlchemy session used for the delete. Writes
+made through it are committed together with the delete.</p>
 
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1553</span>
-<span class="normal">1554</span>
-<span class="normal">1555</span>
-<span class="normal">1556</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_delete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1647</span>
+<span class="normal">1648</span>
+<span class="normal">1649</span>
+<span class="normal">1650</span>
+<span class="normal">1651</span>
+<span class="normal">1652</span>
+<span class="normal">1653</span>
+<span class="normal">1654</span>
+<span class="normal">1655</span>
+<span class="normal">1656</span>
+<span class="normal">1657</span>
+<span class="normal">1658</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_delete</span><span class="p">(</span>
+    <span class="bp">self</span><span class="p">,</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span>
+    <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="n">AsyncSession</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Perform some actions before a model is deleted.</span>
 <span class="sd">    By default does nothing.</span>
+
+<span class="sd">    ``session`` is the SQLAlchemy session used for the delete. Writes</span>
+<span class="sd">    made through it are committed together with the delete.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 </code></pre></div></td></tr></table></div>
             </details>
@@ -8009,7 +8541,7 @@ By default does nothing.</p>
 
 
 <h2 id="sqladmin.models.ModelView.after_model_delete" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">after_model_delete</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">request</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">after_model_delete</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">session</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-async"><code>async</code></small>
@@ -8022,16 +8554,34 @@ By default does nothing.</p>
 
         <p>Perform some actions after a model is deleted.
 By default do nothing.</p>
+<p><code>session</code> has already been committed, so writes made through it
+need their own <code>commit</code> and are not atomic with the delete.</p>
 
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1558</span>
-<span class="normal">1559</span>
-<span class="normal">1560</span>
-<span class="normal">1561</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">after_model_delete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1660</span>
+<span class="normal">1661</span>
+<span class="normal">1662</span>
+<span class="normal">1663</span>
+<span class="normal">1664</span>
+<span class="normal">1665</span>
+<span class="normal">1666</span>
+<span class="normal">1667</span>
+<span class="normal">1668</span>
+<span class="normal">1669</span>
+<span class="normal">1670</span>
+<span class="normal">1671</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">after_model_delete</span><span class="p">(</span>
+    <span class="bp">self</span><span class="p">,</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span>
+    <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="n">AsyncSession</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Perform some actions after a model is deleted.</span>
 <span class="sd">    By default do nothing.</span>
+
+<span class="sd">    ``session`` has already been committed, so writes made through it</span>
+<span class="sd">    need their own ``commit`` and are not atomic with the delete.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 </code></pre></div></td></tr></table></div>
             </details>
@@ -8063,15 +8613,15 @@ creation will still be forbidden.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1613</span>
-<span class="normal">1614</span>
-<span class="normal">1615</span>
-<span class="normal">1616</span>
-<span class="normal">1617</span>
-<span class="normal">1618</span>
-<span class="normal">1619</span>
-<span class="normal">1620</span>
-<span class="normal">1621</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_can_create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1748</span>
+<span class="normal">1749</span>
+<span class="normal">1750</span>
+<span class="normal">1751</span>
+<span class="normal">1752</span>
+<span class="normal">1753</span>
+<span class="normal">1754</span>
+<span class="normal">1755</span>
+<span class="normal">1756</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_can_create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    You can add a custom checker before creation.</span>
 <span class="sd">    The class variable `can_create` has higher priority than the result of</span>
@@ -8106,11 +8656,11 @@ creation will still be forbidden.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1631</span>
-<span class="normal">1632</span>
-<span class="normal">1633</span>
-<span class="normal">1634</span>
-<span class="normal">1635</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_can_edit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1766</span>
+<span class="normal">1767</span>
+<span class="normal">1768</span>
+<span class="normal">1769</span>
+<span class="normal">1770</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_can_edit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    You can add a custom model attribute checker before edit.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
@@ -8141,13 +8691,13 @@ creation will still be forbidden.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1623</span>
-<span class="normal">1624</span>
-<span class="normal">1625</span>
-<span class="normal">1626</span>
-<span class="normal">1627</span>
-<span class="normal">1628</span>
-<span class="normal">1629</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_can_view_details</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1758</span>
+<span class="normal">1759</span>
+<span class="normal">1760</span>
+<span class="normal">1761</span>
+<span class="normal">1762</span>
+<span class="normal">1763</span>
+<span class="normal">1764</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_can_view_details</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    You can add a custom model attribute checker before view details.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
@@ -8180,11 +8730,11 @@ creation will still be forbidden.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>sqladmin/models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1637</span>
-<span class="normal">1638</span>
-<span class="normal">1639</span>
-<span class="normal">1640</span>
-<span class="normal">1641</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_can_delete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1772</span>
+<span class="normal">1773</span>
+<span class="normal">1774</span>
+<span class="normal">1775</span>
+<span class="normal">1776</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_can_delete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    You can add a custom model attribute checker before delete.</span>
 <span class="sd">    &quot;&quot;&quot;</span>

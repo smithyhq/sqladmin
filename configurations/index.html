@@ -568,10 +568,32 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#using-the-database-session-in-hooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Using the database session in hooks
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#controlling-the-response-with-after_model_change" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Controlling the response with <code>after_model_change</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rejecting-a-save-with-modelvalidationerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rejecting a save with <code>ModelValidationError</code>
       </span>
     </span>
   </a>
@@ -1331,6 +1353,33 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api_reference/exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Exceptions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1640,10 +1689,32 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#using-the-database-session-in-hooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Using the database session in hooks
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#controlling-the-response-with-after_model_change" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Controlling the response with <code>after_model_change</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rejecting-a-save-with-modelvalidationerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rejecting a save with <code>ModelValidationError</code>
       </span>
     </span>
   </a>
@@ -2108,10 +2179,18 @@ The forms are based on <code>WTForms</code> package and include the following op
 <li><code>form_ajax_refs</code>: Use Ajax with Select2 for loading relationship models async. This is use ful when the related model has a lot of records.</li>
 <li><code>form_converter</code>: Allow adding custom converters to support additional column types.</li>
 <li><code>form_edit_query</code>: A method with the signature of <code>(request) -&gt; stmt</code> which can customize the edit form data.</li>
-<li><code>form_rules</code>: List of form rules to manage rendering and behaviour of form.</li>
-<li><code>form_create_rules</code>: List of form rules to manage rendering and behaviour of form in create page.</li>
-<li><code>form_edit_rules</code>: List of form rules to manage rendering and behaviour of form in edit page.</li>
+<li><code>form_rules</code>: Shared list of model fields controlling visibility and order in both create and edit forms. When non-empty, takes precedence over <code>form_create_rules</code> and <code>form_edit_rules</code>.</li>
+<li><code>form_create_rules</code>: List of model fields controlling visibility and order in the create form. Ignored when <code>form_rules</code> is non-empty.</li>
+<li><code>form_edit_rules</code>: List of model fields controlling visibility and order in the edit form. Ignored when <code>form_rules</code> is non-empty.</li>
 </ul>
+<p>Form rules accept model field names as strings or SQLAlchemy attributes
+(<code>User.name</code>). Their order determines the rendering order. Fields must also be
+part of the form columns, i.e. included in <code>form_columns</code> if set and not
+excluded by <code>form_excluded_columns</code>. Unknown names are ignored, duplicate names
+render a field once, and empty rules preserve the existing default ordering,
+determined by <code>form_columns</code> when configured, otherwise by the model's default
+field order. If none of the configured rules match an eligible field, an
+<code>ImproperlyConfigured</code> error is raised when the view is initialized.</p>
 <div class="admonition example">
 <p class="admonition-title">Example</p>
 <div class="highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">UserAdmin</span><span class="p">(</span><span class="n">ModelView</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="n">User</span><span class="p">):</span>
@@ -2309,6 +2388,58 @@ before or after a model was created, updated or deleted.</p>
 <li><code>after_model_delete</code>: Called after a model was deleted.</li>
 </ul>
 <p>By default these methods do nothing.</p>
+<h3 id="using-the-database-session-in-hooks">Using the database session in hooks</h3>
+<p>Each hook can also take a <code>session</code> keyword argument. It is the SQLAlchemy
+session that sqladmin uses for the change. It is only passed to hooks that
+declare a parameter named <code>session</code>, so existing overrides keep working.</p>
+<ul>
+<li>In <code>on_model_change</code> and <code>on_model_delete</code> the session has not been committed
+  yet. Writes made through it are committed in the same transaction as the
+  main change.</li>
+<li><code>after_model_change</code> and <code>after_model_delete</code> run after the commit. Writes
+  made there need their own <code>commit()</code> and are not atomic with the main change.</li>
+</ul>
+<p>Use this session rather than opening a new one from <code>session_maker</code>. Objects
+that are already loaded in this session, such as <code>model</code> or its relationships,
+cannot be changed from a different session. On create, <code>model</code> is added to the
+session only after <code>on_model_change</code> returns.</p>
+<p>The session type depends on the engine:</p>
+<ul>
+<li>With an async engine it is an <code>AsyncSession</code>, so queries are awaited:
+  <code>await session.execute(...)</code>.</li>
+<li>With a sync engine it is a plain <code>Session</code>, called without <code>await</code>:
+  <code>session.execute(...)</code>.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>With a sync engine the hooks are still <code>async def</code> and run on the event
+loop thread. Any I/O through the sync session inside a hook (a query, a
+<code>flush()</code>, or the <code>commit()</code> in <code>after_*</code> hooks) blocks the event loop
+while it runs. Keep that work short.</p>
+</div>
+<div class="admonition example">
+<p class="admonition-title">Example</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy.ext.asyncio</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncSession</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy.orm</span><span class="w"> </span><span class="kn">import</span> <span class="n">Session</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">UserAdmin</span><span class="p">(</span><span class="n">ModelView</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="n">User</span><span class="p">):</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_change</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">data</span><span class="p">,</span>
+        <span class="n">model</span><span class="p">,</span>
+        <span class="n">is_created</span><span class="p">,</span>
+        <span class="n">request</span><span class="p">,</span>
+        <span class="n">session</span><span class="p">:</span> <span class="n">Session</span> <span class="o">|</span> <span class="n">AsyncSession</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="c1"># sqladmin always passes the session (an AsyncSession with an async</span>
+        <span class="c1"># engine), so this never fires; it narrows the type for mypy.</span>
+        <span class="c1"># With a sync engine, assert isinstance(session, Session) instead.</span>
+        <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">AsyncSession</span><span class="p">)</span>
+        <span class="c1"># Same transaction as the create/update of `model`</span>
+        <span class="n">session</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">AuditLog</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">&quot;change&quot;</span><span class="p">,</span> <span class="n">user_name</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]))</span>
+</code></pre></div>
+</div>
 <h3 id="controlling-the-response-with-after_model_change">Controlling the response with <code>after_model_change</code></h3>
 <p><code>after_model_change</code> can optionally return a value to control the HTTP response
 after a successful create or edit:</p>
@@ -2334,6 +2465,57 @@ after a successful create or edit:</p>
 cookbook for a practical example of returning a custom <code>Response</code> to show a
 secret on the create page after generating a token.</p>
 </div>
+<h3 id="rejecting-a-save-with-modelvalidationerror">Rejecting a save with <code>ModelValidationError</code></h3>
+<p>Raise <code>sqladmin.ModelValidationError</code> from <code>on_model_change</code> to stop a
+create or edit and show messages on the form. The form is shown again with the
+submitted values and status 400, and nothing is saved.</p>
+<ul>
+<li>Positional arguments are form-level messages, shown above the form, one per line.</li>
+<li>Keyword arguments map a model attribute name to a message shown under that field.
+  When only field messages are given, a short "Please correct the errors below."
+  is shown above the form.
+  A name that matches no form field is shown above the form as <code>name: message</code>.</li>
+<li>With no arguments, a generic <code>Validation error</code> is shown.</li>
+</ul>
+<div class="admonition example">
+<p class="admonition-title">Example</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">sqladmin</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelValidationError</span><span class="p">,</span> <span class="n">ModelView</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">UserAdmin</span><span class="p">(</span><span class="n">ModelView</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="n">User</span><span class="p">):</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_model_change</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">is_created</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+        <span class="c1"># Field-level: shown under the &quot;email&quot; field</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;email&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">&quot;@example.com&quot;</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ModelValidationError</span><span class="p">(</span><span class="n">email</span><span class="o">=</span><span class="s2">&quot;Use your company address.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># Form-level: shown above the form</span>
+        <span class="k">if</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;start&quot;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;end&quot;</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="n">ModelValidationError</span><span class="p">(</span><span class="s2">&quot;Start must be before end.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># Both at once</span>
+        <span class="k">if</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;admin&quot;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ModelValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;This user cannot be saved.&quot;</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;This name is reserved.&quot;</span>
+            <span class="p">)</span>
+
+        <span class="c1"># Bare: shows &quot;Validation error&quot;</span>
+        <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;locked&quot;</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ModelValidationError</span><span class="p">()</span>
+</code></pre></div>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Raise it from <code>on_model_change</code> only. <code>after_model_change</code> runs after the
+database commit, so raising it there is treated as a programming error: it
+is re-raised as <code>ImproperlyConfigured</code> and the request fails with a server
+error. The change is not rolled back.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This is not <code>wtforms.ValidationError</code>, which is for form field validators.
+Raising the WTForms one from <code>on_model_change</code> shows only a generic error
+with no field mapping.</p>
+</div>
 <h2 id="custom-action">Custom Action</h2>
 <p>To add custom action on models to the Admin, you can use the <code>action</code> decorator.</p>
 <div class="admonition example">
@@ -2348,13 +2530,12 @@ secret on the create page after generating a token.</p>
         <span class="n">confirmation_message</span><span class="o">=</span><span class="s2">&quot;Are you sure?&quot;</span><span class="p">,</span>
         <span class="n">add_in_detail</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">add_in_list</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">method</span><span class="o">=</span><span class="s2">&quot;POST&quot;</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">approve_users</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">):</span>
         <span class="n">pks</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">query_params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;pks&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;,&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">pks</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">pk</span> <span class="ow">in</span> <span class="n">pks</span><span class="p">:</span>
-                <span class="n">model</span><span class="p">:</span> <span class="n">User</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_object_for_edit</span><span class="p">(</span><span class="n">pk</span><span class="p">)</span>
-                <span class="o">...</span>
+        <span class="k">for</span> <span class="n">pk</span> <span class="ow">in</span> <span class="n">pks</span><span class="p">:</span>
+            <span class="o">...</span>
 
         <span class="n">referer</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;Referer&quot;</span><span class="p">)</span>
         <span class="n">Flash</span><span class="o">.</span><span class="n">success</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s2">&quot;Users approved successfully&quot;</span><span class="p">)</span>
@@ -2373,7 +2554,18 @@ secret on the create page after generating a token.</p>
 <li><code>add_in_list</code>: A boolean indicating if this action should be available in list page.</li>
 <li><code>add_in_detail</code>: A boolean indicating if this action should be available in detail page.</li>
 <li><code>confirmation_message</code>: A string message that if defined, will open a modal to ask for confirmation before calling the action method.</li>
+<li><code>method</code>: The HTTP method of the action: <code>"GET"</code> (default) or <code>"POST"</code>. The selected PKs are passed in the <code>pks</code> query parameter for both methods.</li>
 </ul>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Use <code>"POST"</code> for actions that change data. A <code>GET</code> action can be triggered by a link on another site (CSRF).</p>
+<p>This protection relies on the session cookie being <code>SameSite=Lax</code> or <code>Strict</code> (the Starlette <code>SessionMiddleware</code> default). SQLAdmin does not add a CSRF token, so it does not protect apps that use <code>SameSite=None</code> cookies or requests from sibling subdomains.</p>
+</div>
+<p>Redirects from <code>POST</code> actions are sent as <code>303 See Other</code>, so the browser loads the target page with <code>GET</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>If you have copied <code>list.html</code>, <code>details.html</code> or the action confirmation modals into your own templates, update the copies before you use <code>"POST"</code> actions. An older copy still sends <code>GET</code>, and the action answers with <code>405 Method Not Allowed</code>. The list page needs the <code>data-action-method</code> attribute on the action links, and the details page needs a <code>&lt;form method="post"&gt;</code> in place of the link. Both pages must also pass <code>method</code> to the confirmation modal that they include.</p>
+</div>
 <h3 id="toast-notifications">Toast Notifications</h3>
 <p>You can display toast notifications after a custom action completes using
 either the <code>Flash</code> utility class or the low-level <code>flash()</code> function.</p>

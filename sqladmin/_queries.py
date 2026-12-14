@@ -183,8 +183,14 @@ class Query:
             raise self._after_commit_validation_error(exc) from exc
         self._store_after_change_response(request, result)
 
-    def _update_sync(self, pk: Any, data: dict[str, Any], request: Request) -> Any:
+    def _get_update_stmt(self, pk: Any) -> Select:
         stmt = self.model_view._stmt_by_identifier(pk)
+        for relation in self.model_view._form_relations:
+            stmt = stmt.options(selectinload(relation))
+        return stmt
+
+    def _update_sync(self, pk: Any, data: dict[str, Any], request: Request) -> Any:
+        stmt = self._get_update_stmt(pk)
 
         with self.model_view.session_maker(expire_on_commit=False) as session:
             obj = session.execute(stmt).scalars().first()
@@ -199,10 +205,7 @@ class Query:
     async def _update_async(
         self, pk: Any, data: dict[str, Any], request: Request
     ) -> Any:
-        stmt = self.model_view._stmt_by_identifier(pk)
-
-        for relation in self.model_view._form_relations:
-            stmt = stmt.options(selectinload(relation))
+        stmt = self._get_update_stmt(pk)
 
         async with self.model_view.session_maker(expire_on_commit=False) as session:
             result = await session.execute(stmt)

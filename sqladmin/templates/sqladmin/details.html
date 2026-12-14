@@ -4,8 +4,8 @@
   <div class="card">
     <div class="card-header">
       <h3 class="card-title">
-        {% for pk in model_view.pk_columns -%}
-        {{ pk.name | title }}
+        {% for pk_name in model_view.pk_attr_names -%}
+        {{ pk_name | title }}
         {%- if not loop.last %};{% endif -%}
         {% endfor %}: {{ get_object_identifier(model) }}</h3>
     </div>

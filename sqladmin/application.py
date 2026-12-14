@@ -13,6 +13,7 @@ from types import MethodType
 from typing import (
     Any,
     BinaryIO,
+    Literal,
     cast,
     no_type_check,
 )
@@ -53,9 +54,17 @@ from sqladmin.authorization import (
     custom_action,
 )
 from sqladmin.editors import collect_form_media
-from sqladmin.exceptions import NewUploadRequired
+from sqladmin.exceptions import (
+    ImproperlyConfigured,
+    ModelValidationError,
+    NewUploadRequired,
+)
 from sqladmin.flash import get_flashed_messages
-from sqladmin.forms import WTFORMS_ATTRS, WTFORMS_ATTRS_REVERSED
+from sqladmin.forms import (
+    WTFORMS_ATTRS,
+    WTFORMS_ATTRS_REVERSED,
+    apply_model_validation_error,
+)
 from sqladmin.helpers import (
     get_object_identifier,
     is_async_session_maker,
@@ -73,6 +82,7 @@ from sqladmin.i18n import (
 from sqladmin.models import BaseView, ModelView
 from sqladmin.secret import Secret
 from sqladmin.templating import Jinja2Templates
+from sqladmin.widgets import FileInputWidget
 
 __all__ = [
     "Admin",
@@ -321,9 +331,12 @@ class BaseAdmin:
             self.admin.add_route(
                 route=func,
                 path=f"/{view_instance.identity}/action/" + getattr(func, "_slug"),
-                methods=["GET"],
+                methods=[getattr(func, "_method")],
                 name=f"action-{view_instance.identity}-{getattr(func, '_slug')}",
                 include_in_schema=getattr(func, "_include_in_schema"),
+            )
+            view_instance._custom_actions_methods[getattr(func, "_slug")] = getattr(
+                func, "_method"
             )
 
             if getattr(func, "_add_in_list"):
@@ -831,6 +844,29 @@ class Admin(BaseAdminView):
         redirect = quote(str(url), safe=":/%#?=@[]!$&'()*+,;")
         return PlainTextResponse(content=str(url), headers={"HX-Redirect": redirect})
 
+    async def _model_validation_error_response(
+        self,
+        request: Request,
+        context: dict[str, Any],
+        form: Any,
+        exc: ModelValidationError,
+        template: str,
+    ) -> Response:
+        """Re-render the create or edit form with the messages of ``exc``."""
+        apply_model_validation_error(form, exc)
+        messages = [str(e) for e in form.form_errors]
+        if exc.field_errors and not messages:
+            # Field errors may be off-screen on a long form: say so at the top.
+            messages.append(gettext("Please correct the errors below."))
+        if messages:
+            context["error"] = "\n".join(messages)
+        return await self.templates.TemplateResponse(
+            request,
+            template,
+            context,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
     async def _resolve_after_change_response(
         self,
         request: Request,
@@ -900,6 +936,14 @@ class Admin(BaseAdminView):
         form_data_dict = self._denormalize_wtform_data(form.data, model_view.model)
         try:
             obj = await model_view.insert_model(request, form_data_dict)
+        except ModelValidationError as exc:
+            return await self._model_validation_error_response(
+                request, context, form, exc, model_view.create_template
+            )
+        except ImproperlyConfigured:
+            # A programming error (the change may already be committed):
+            # don't re-render the form as if nothing was saved.
+            raise
         except Exception as e:
             logger.exception(e)
             context["error"] = str(e)
@@ -946,6 +990,9 @@ class Admin(BaseAdminView):
         }
 
         if request.method == "GET":
+            await self._preload_stored_files(
+                request, model_view, model, context["form"]
+            )
             return await self.templates.TemplateResponse(
                 request, model_view.edit_template, context
             )
@@ -995,6 +1042,14 @@ class Admin(BaseAdminView):
                 obj = await model_view.update_model(
                     request, pk=request.path_params["pk"], data=form_data_dict
                 )
+        except ModelValidationError as exc:
+            return await self._model_validation_error_response(
+                request, context, form, exc, model_view.edit_template
+            )
+        except ImproperlyConfigured:
+            # A programming error (the change may already be committed):
+            # don't re-render the form as if nothing was saved.
+            raise
         except Exception as e:
             if isinstance(e, NewUploadRequired):
                 logger.info(e)
@@ -1230,6 +1285,38 @@ class Admin(BaseAdminView):
         return FormData(form_data), stored_files
 
     @staticmethod
+    async def _preload_stored_files(
+        request: Request, model_view: ModelView, obj: Any, form: Any
+    ) -> None:
+        """
+        Read the stored files that the edit form puts in its file inputs.
+
+        The content ends up in the page, so it is read only when the user may
+        also view the record's details, which is what the file preview and
+        download routes require. Reading happens in a worker thread, since a
+        storage may block, e.g. on a network call.
+        """
+
+        # Only fields with a stored value: a record without stored files costs
+        # neither the permission check nor a worker-thread hop.
+        file_fields = [
+            field
+            for field in form
+            if isinstance(field.widget, FileInputWidget) and field.data
+        ]
+        if not file_fields:
+            return
+        if not (
+            model_view.can_view_details
+            and await model_view.check_can_view_details(request, obj)
+        ):
+            return
+        for field in file_fields:
+            field.preload_content = await anyio.to_thread.run_sync(
+                field.widget.read_preload, field.data
+            )
+
+    @staticmethod
     def _copy_stored_file(obj: Any, key: str) -> UploadFile:
         """
         Copy a stored file for "Save as new" under a name the storage has no
@@ -1349,6 +1436,27 @@ def expose(
     return wrap
 
 
+def _redirect_with_get(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Decorator to answer redirects from POST actions with 303, so the
+    browser does not repeat the POST on the redirect target.
+    """
+
+    @functools.wraps(func)
+    async def wrapper_decorator(*args: Any, **kwargs: Any) -> Any:
+        request = args[1]
+        response = await func(*args, **kwargs)
+        if (
+            request.method == "POST"
+            and isinstance(response, Response)
+            and "location" in response.headers
+            and 300 <= response.status_code < 400
+        ):
+            response.status_code = status.HTTP_303_SEE_OTHER
+        return response
+
+    return wrapper_decorator
+
+
 def action(
     name: str,
     label: str | None = None,
@@ -1357,6 +1465,7 @@ def action(
     include_in_schema: bool = True,
     add_in_detail: bool = True,
     add_in_list: bool = True,
+    method: Literal["GET", "POST", "get", "post"] = "GET",
 ) -> Callable[..., Any]:
     """Decorate a [`ModelView`][sqladmin.models.ModelView] function
     with this to:
@@ -1375,7 +1484,12 @@ def action(
         include_in_schema: Indicating if the endpoint be included in the schema
         add_in_detail: Indicating if action should be displayed on model detail page
         add_in_list: Indicating if action should be displayed on model list page
+        method: HTTP method of the action - "GET" or "POST"
     """
+
+    normalized_method = method.upper()
+    if normalized_method not in ("GET", "POST"):
+        raise ValueError(f'Invalid method "{method}" for action "{name}"')
 
     @no_type_check
     def wrap(func):
@@ -1386,6 +1500,7 @@ def action(
         func._include_in_schema = include_in_schema
         func._add_in_detail = add_in_detail
         func._add_in_list = add_in_list
-        return login_required(_is_accessible_required(func))
+        func._method = normalized_method
+        return _redirect_with_get(login_required(_is_accessible_required(func)))
 
     return wrap

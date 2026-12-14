@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SQLAdmin VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 02:23+0300\n"
+"POT-Creation-Date: 2026-12-14 22:18+0000\n"
 "PO-Revision-Date: 2026-09-11 13:26+0900\n"
 "Last-Translator: Hiroki Sawano <hiroki.sawano.2512@gmail.com>\n"
 "Language: ja\n"
@@ -18,52 +18,60 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: sqladmin/contrib/rbac.py:366
+#: sqladmin/application.py:860
+msgid "Please correct the errors below."
+msgstr "以下のエラーを修正してください。"
+
+#: sqladmin/forms.py:771
+msgid "Validation error"
+msgstr "検証エラー"
+
+#: sqladmin/contrib/rbac.py:368
 msgid "List"
 msgstr "一覧"
 
-#: sqladmin/contrib/rbac.py:367
+#: sqladmin/contrib/rbac.py:369
 msgid "Details"
 msgstr "詳細"
 
-#: sqladmin/contrib/rbac.py:368
+#: sqladmin/contrib/rbac.py:370
 msgid "Create"
 msgstr "作成"
 
-#: sqladmin/contrib/rbac.py:369 sqladmin/templates/sqladmin/details.html:80
-#: sqladmin/templates/sqladmin/list.html:166
+#: sqladmin/contrib/rbac.py:371 sqladmin/templates/sqladmin/details.html:80
+#: sqladmin/templates/sqladmin/list.html:167
 msgid "Edit"
 msgstr "編集"
 
-#: sqladmin/contrib/rbac.py:370 sqladmin/templates/sqladmin/details.html:73
-#: sqladmin/templates/sqladmin/list.html:174
+#: sqladmin/contrib/rbac.py:372 sqladmin/templates/sqladmin/details.html:73
+#: sqladmin/templates/sqladmin/list.html:175
 #: sqladmin/templates/sqladmin/modals/delete.html:23
 msgid "Delete"
 msgstr "削除"
 
-#: sqladmin/contrib/rbac.py:371 sqladmin/templates/sqladmin/list.html:21
+#: sqladmin/contrib/rbac.py:373 sqladmin/templates/sqladmin/list.html:21
 #: sqladmin/templates/sqladmin/list.html:35
 msgid "Export"
 msgstr "エクスポート"
 
-#: sqladmin/contrib/rbac.py:372
+#: sqladmin/contrib/rbac.py:374
 #: sqladmin/templates/sqladmin/modals/import.html:44
 msgid "Import"
 msgstr "インポート"
 
-#: sqladmin/contrib/rbac.py:414
+#: sqladmin/contrib/rbac.py:416
 msgid "Access"
 msgstr "アクセス"
 
-#: sqladmin/contrib/rbac.py:461
+#: sqladmin/contrib/rbac.py:463
 msgid "Page"
 msgstr "ページ"
 
-#: sqladmin/contrib/rbac.py:461 sqladmin/contrib/rbac.py:567
+#: sqladmin/contrib/rbac.py:463 sqladmin/contrib/rbac.py:571
 msgid "Permissions"
 msgstr "権限"
 
-#: sqladmin/contrib/rbac.py:621
+#: sqladmin/contrib/rbac.py:625
 #, python-format
 msgid "You are not allowed to grant: %(permissions)s"
 msgstr "次の権限を付与する権限がありません: %(permissions)s"
@@ -144,47 +152,47 @@ msgstr "操作"
 msgid "Delete selected items"
 msgstr "選択した項目を削除"
 
-#: sqladmin/templates/sqladmin/list.html:106
-#: sqladmin/templates/sqladmin/list.html:108
+#: sqladmin/templates/sqladmin/list.html:107
+#: sqladmin/templates/sqladmin/list.html:109
 msgid "Search"
 msgstr "検索"
 
-#: sqladmin/templates/sqladmin/list.html:124
+#: sqladmin/templates/sqladmin/list.html:125
 msgid "Select all"
 msgstr "すべて選択"
 
-#: sqladmin/templates/sqladmin/list.html:155
+#: sqladmin/templates/sqladmin/list.html:156
 msgid "Select item"
 msgstr "項目を選択"
 
-#: sqladmin/templates/sqladmin/list.html:160
+#: sqladmin/templates/sqladmin/list.html:161
 msgid "View"
 msgstr "詳細"
 
-#: sqladmin/templates/sqladmin/list.html:220
+#: sqladmin/templates/sqladmin/list.html:221
 #, python-format
 msgid "Showing %(start)s to %(end)s of %(count)s items"
 msgstr "%(count)s件中 %(start)s〜%(end)s件を表示"
 
-#: sqladmin/templates/sqladmin/list.html:233
+#: sqladmin/templates/sqladmin/list.html:234
 msgid "prev"
 msgstr "前へ"
 
-#: sqladmin/templates/sqladmin/list.html:246
+#: sqladmin/templates/sqladmin/list.html:247
 msgid "next"
 msgstr "次へ"
 
-#: sqladmin/templates/sqladmin/list.html:252
+#: sqladmin/templates/sqladmin/list.html:253
 msgid "Show"
 msgstr "表示件数"
 
-#: sqladmin/templates/sqladmin/list.html:255
-#: sqladmin/templates/sqladmin/list.html:261
+#: sqladmin/templates/sqladmin/list.html:256
+#: sqladmin/templates/sqladmin/list.html:262
 #, python-format
 msgid "%(size)s / Page"
 msgstr "%(size)s件 / ページ"
 
-#: sqladmin/templates/sqladmin/list.html:274
+#: sqladmin/templates/sqladmin/list.html:275
 msgid "Filters"
 msgstr "フィルタ"
 
@@ -246,8 +254,9 @@ msgstr ""
 msgid "The request failed"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:21
-#: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:21
+#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:23
+#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:27
+#: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:22
 msgid "Yes"
 msgstr "はい"
 

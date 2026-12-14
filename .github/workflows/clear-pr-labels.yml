@@ -1,0 +1,43 @@
+---
+name: Clear PR status labels
+
+on:
+  workflow_run:
+    workflows: ["Test Suite"]
+    types: [completed]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  clear-labels:
+    name: "Clear status labels when tests pass"
+    runs-on: "ubuntu-latest"
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: "Remove needs-update, waiting-for-tests and stale labels"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # Find the open PR whose latest commit is the one that just passed.
+          # Matching on the head SHA works for fork PRs too, where
+          # workflow_run.pull_requests is empty.
+          gh pr list --state open --limit 200 \
+            --json number,headRefOid,labels \
+            --jq '
+              ["needs-update", "waiting-for-tests", "stale"] as $clear
+              | .[]
+              | select(.headRefOid == env.HEAD_SHA)
+              | [.labels[].name | select(IN($clear[]))] as $remove
+              | select($remove | length > 0)
+              | "\(.number) \($remove | join(","))"
+            ' \
+          | while read -r pr labels; do
+              echo "Removing '$labels' from #$pr"
+              gh pr edit "$pr" --remove-label "$labels"
+            done

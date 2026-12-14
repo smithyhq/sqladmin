@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SQLAdmin VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 02:23+0300\n"
+"POT-Creation-Date: 2026-12-14 22:18+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,52 +17,60 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: sqladmin/contrib/rbac.py:366
-msgid "List"
+#: sqladmin/application.py:860
+msgid "Please correct the errors below."
 msgstr ""
 
-#: sqladmin/contrib/rbac.py:367
-msgid "Details"
+#: sqladmin/forms.py:771
+msgid "Validation error"
 msgstr ""
 
 #: sqladmin/contrib/rbac.py:368
+msgid "List"
+msgstr ""
+
+#: sqladmin/contrib/rbac.py:369
+msgid "Details"
+msgstr ""
+
+#: sqladmin/contrib/rbac.py:370
 msgid "Create"
 msgstr ""
 
-#: sqladmin/contrib/rbac.py:369 sqladmin/templates/sqladmin/details.html:80
-#: sqladmin/templates/sqladmin/list.html:166
+#: sqladmin/contrib/rbac.py:371 sqladmin/templates/sqladmin/details.html:80
+#: sqladmin/templates/sqladmin/list.html:167
 msgid "Edit"
 msgstr ""
 
-#: sqladmin/contrib/rbac.py:370 sqladmin/templates/sqladmin/details.html:73
-#: sqladmin/templates/sqladmin/list.html:174
+#: sqladmin/contrib/rbac.py:372 sqladmin/templates/sqladmin/details.html:73
+#: sqladmin/templates/sqladmin/list.html:175
 #: sqladmin/templates/sqladmin/modals/delete.html:23
 msgid "Delete"
 msgstr ""
 
-#: sqladmin/contrib/rbac.py:371 sqladmin/templates/sqladmin/list.html:21
+#: sqladmin/contrib/rbac.py:373 sqladmin/templates/sqladmin/list.html:21
 #: sqladmin/templates/sqladmin/list.html:35
 msgid "Export"
 msgstr ""
 
-#: sqladmin/contrib/rbac.py:372
+#: sqladmin/contrib/rbac.py:374
 #: sqladmin/templates/sqladmin/modals/import.html:44
 msgid "Import"
 msgstr ""
 
-#: sqladmin/contrib/rbac.py:414
+#: sqladmin/contrib/rbac.py:416
 msgid "Access"
 msgstr ""
 
-#: sqladmin/contrib/rbac.py:461
+#: sqladmin/contrib/rbac.py:463
 msgid "Page"
 msgstr ""
 
-#: sqladmin/contrib/rbac.py:461 sqladmin/contrib/rbac.py:567
+#: sqladmin/contrib/rbac.py:463 sqladmin/contrib/rbac.py:571
 msgid "Permissions"
 msgstr ""
 
-#: sqladmin/contrib/rbac.py:621
+#: sqladmin/contrib/rbac.py:625
 #, python-format
 msgid "You are not allowed to grant: %(permissions)s"
 msgstr ""
@@ -143,47 +151,47 @@ msgstr ""
 msgid "Delete selected items"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/list.html:106
-#: sqladmin/templates/sqladmin/list.html:108
+#: sqladmin/templates/sqladmin/list.html:107
+#: sqladmin/templates/sqladmin/list.html:109
 msgid "Search"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/list.html:124
+#: sqladmin/templates/sqladmin/list.html:125
 msgid "Select all"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/list.html:155
+#: sqladmin/templates/sqladmin/list.html:156
 msgid "Select item"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/list.html:160
+#: sqladmin/templates/sqladmin/list.html:161
 msgid "View"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/list.html:220
+#: sqladmin/templates/sqladmin/list.html:221
 #, python-format
 msgid "Showing %(start)s to %(end)s of %(count)s items"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/list.html:233
+#: sqladmin/templates/sqladmin/list.html:234
 msgid "prev"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/list.html:246
+#: sqladmin/templates/sqladmin/list.html:247
 msgid "next"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/list.html:252
+#: sqladmin/templates/sqladmin/list.html:253
 msgid "Show"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/list.html:255
-#: sqladmin/templates/sqladmin/list.html:261
+#: sqladmin/templates/sqladmin/list.html:256
+#: sqladmin/templates/sqladmin/list.html:262
 #, python-format
 msgid "%(size)s / Page"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/list.html:274
+#: sqladmin/templates/sqladmin/list.html:275
 msgid "Filters"
 msgstr ""
 
@@ -245,8 +253,9 @@ msgstr ""
 msgid "The request failed"
 msgstr ""
 
-#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:21
-#: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:21
+#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:23
+#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:27
+#: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:22
 msgid "Yes"
 msgstr ""
 

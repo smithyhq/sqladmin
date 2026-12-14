@@ -525,3 +525,24 @@ def test_htmx_redirect_keeps_the_backend_response_headers() -> None:
     assert response.headers["HX-Redirect"] == "http://testserver/admin/login"
     assert "location" not in response.headers
     assert response.cookies["oauth_state"] == "abc"
+
+
+def test_unauthenticated_post_action_redirects_to_login_with_get() -> None:
+    class PostActionAdmin(ModelView, model=Movie):
+        @action(name="post", method="POST")
+        async def post_action(self, request: Request):
+            return JSONResponse({"status": "ok"})  # pragma: no cover
+
+    app_ = Starlette()
+    admin_ = Admin(
+        app=app_,
+        engine=engine,
+        authentication_backend=CustomBackend(secret_key="sqladmin"),
+    )
+    admin_.add_view(PostActionAdmin)
+
+    with TestClient(app=app_, base_url="http://testserver") as client:
+        response = client.post("/admin/movie/action/post", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "http://testserver/admin/login"

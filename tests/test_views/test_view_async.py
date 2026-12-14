@@ -27,6 +27,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 
 from sqladmin import Admin, ModelView
+from sqladmin.exceptions import ImproperlyConfigured, ModelValidationError
 from tests.common import async_engine as engine
 
 pytestmark = pytest.mark.anyio
@@ -185,6 +186,14 @@ class WithDefaults(Base):
     is_active = Column(Boolean, nullable=False, default=True)
 
 
+class AsyncValidation(Base):
+    __tablename__ = "async_validation"
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    # Clashes with a WTForms attribute, so its form field is named "data_".
+    data = Column(String)
+
+
 @pytest.fixture(autouse=True)
 async def prepare_database() -> AsyncGenerator[None, None]:
     async with engine.begin() as conn:
@@ -311,6 +320,37 @@ class WithDefaultsAdmin(ModelView, model=WithDefaults):
     pass
 
 
+class AsyncValidationAdmin(ModelView, model=AsyncValidation):
+    column_list = [AsyncValidation.name]
+
+    async def on_model_change(
+        self, data: dict, model: Any, is_created: bool, request: Request
+    ) -> None:
+        name = data.get("name")
+        if name == "invalid":
+            raise ModelValidationError(name="This name is forbidden")
+        if name == "formlevel":
+            raise ModelValidationError("Cross-field check failed")
+        if name == "anything":
+            raise ModelValidationError()
+        if name == "mixed":
+            raise ModelValidationError(
+                "Cross-field check failed", name="This name is forbidden"
+            )
+        if name == "datacol":
+            raise ModelValidationError(data="Data is invalid")
+        if name == "unknown":
+            raise ModelValidationError(nope="Unknown field message")
+        if name == "multi":
+            raise ModelValidationError("First problem", "Second problem")
+
+    async def after_model_change(
+        self, data: dict, model: Any, is_created: bool, request: Request
+    ) -> None:
+        if data.get("name") == "after":
+            raise ModelValidationError("Raised after commit")
+
+
 admin.add_view(UserAdmin)
 admin.add_view(AddressAdmin)
 admin.add_view(ProfileAdmin)
@@ -319,6 +359,7 @@ admin.add_view(EachRowActionAdmin)
 admin.add_view(ProductAdmin)
 admin.add_view(PersonAdmin)
 admin.add_view(WithDefaultsAdmin)
+admin.add_view(AsyncValidationAdmin)
 admin.add_view(WorkerAdmin)
 
 
@@ -2272,3 +2313,173 @@ async def test_hybrid_property_sql_expression() -> None:
     # Class-level access goes through _person_name_expression, which appends
     # " inplace"; the instance getter appends "Hybrid" instead.
     assert value == "Daniel inplace"
+
+
+async def test_validation_error(client: AsyncClient):
+    # Test creation with invalid data (field error)
+    response = await client.post(
+        "/admin/async-validation/create",
+        data={"name": "invalid"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"This name is forbidden" in response.content
+
+    # Nothing was saved
+    async with session_maker() as session:
+        rejected = (
+            await session.execute(
+                select(AsyncValidation).where(AsyncValidation.name == "invalid")
+            )
+        ).scalar_one_or_none()
+    assert rejected is None
+
+    # Test creation with valid data
+    response = await client.post(
+        "/admin/async-validation/create",
+        data={"name": "valid"},
+    )
+
+    # Redirect after success
+    assert response.status_code == 302, response.content
+
+    # Test edit with field error
+    async with session_maker() as session:
+        obj = AsyncValidation(id=9999, name="original")
+        session.add(obj)
+        await session.commit()
+
+    response = await client.post(
+        "/admin/async-validation/edit/9999",
+        data={"name": "invalid"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"This name is forbidden" in response.content
+
+    # The row is unchanged
+    async with session_maker() as session:
+        unchanged = (
+            await session.execute(
+                select(AsyncValidation).where(AsyncValidation.id == 9999)
+            )
+        ).scalar_one()
+    assert unchanged.name == "original"
+
+    # Test edit with valid data
+    response = await client.post(
+        "/admin/async-validation/edit/9999",
+        data={"name": "updated"},
+    )
+
+    assert response.status_code == 302, response.content
+
+
+async def test_validation_error_form_level(client: AsyncClient) -> None:
+    """Test that form-level validation errors are displayed on the page."""
+    # Create a record to edit
+    async with session_maker() as session:
+        obj = AsyncValidation(id=9998, name="test")
+        session.add(obj)
+        await session.commit()
+
+    # Test create with form-level error
+    response = await client.post(
+        "/admin/async-validation/create",
+        data={"name": "formlevel"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Cross-field check failed" in response.content
+
+    # Test edit with form-level error
+    response = await client.post(
+        "/admin/async-validation/edit/9998",
+        data={"name": "formlevel"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Cross-field check failed" in response.content
+
+    # Test create with bare form-level error
+    response = await client.post(
+        "/admin/async-validation/create",
+        data={"name": "anything"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Validation error" in response.content
+
+    # Test create with bare form-level error
+    response = await client.post(
+        "/admin/async-validation/edit/9998",
+        data={"name": "anything"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Validation error" in response.content
+
+
+MODEL_VALIDATION_CASES = [
+    pytest.param(
+        "mixed",
+        [
+            b'alert-preline" role="alert">Cross-field check failed<',
+            b'<div class="invalid-feedback">This name is forbidden</div>',
+        ],
+        id="form-and-field",
+    ),
+    pytest.param(
+        "invalid",
+        [
+            b"Please correct the errors below.",
+            b'<div class="invalid-feedback">This name is forbidden</div>',
+        ],
+        id="field-only-summary",
+    ),
+    pytest.param(
+        "datacol",
+        [b'<div class="invalid-feedback">Data is invalid</div>'],
+        id="reserved-column-name",
+    ),
+    pytest.param(
+        "unknown",
+        [b"nope: Unknown field message"],
+        id="unknown-field-only",
+    ),
+    pytest.param(
+        "multi",
+        [b"First problem\nSecond problem"],
+        id="multiple-form-errors",
+    ),
+]
+
+
+@pytest.mark.parametrize("name, expected", MODEL_VALIDATION_CASES)
+async def test_model_validation_error_cases(
+    client: AsyncClient, name: str, expected: list[bytes]
+) -> None:
+    async with session_maker() as session:
+        session.add(AsyncValidation(id=9997, name="original"))
+        await session.commit()
+
+    for url in ("/admin/async-validation/create", "/admin/async-validation/edit/9997"):
+        response = await client.post(url, data={"name": name})
+
+        assert response.status_code == 400, response.content
+        for message in expected:
+            assert message in response.content, (url, message)
+
+
+async def test_model_validation_error_after_model_change(client: AsyncClient) -> None:
+    """Raised after the commit: a programming error, and the row stays saved."""
+    with pytest.raises(ImproperlyConfigured, match="Raised after commit"):
+        await client.post("/admin/async-validation/create", data={"name": "after"})
+
+    async with session_maker() as session:
+        obj = (
+            await session.execute(
+                select(AsyncValidation).where(AsyncValidation.name == "after")
+            )
+        ).scalar_one_or_none()
+    assert obj is not None

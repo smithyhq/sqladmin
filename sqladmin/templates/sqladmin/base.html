@@ -5,6 +5,8 @@
   {% block head_meta %}
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  {# Admin pages do not use htmx history, so keep htmx out of Back/Forward. #}
+  <meta name="htmx-config" content='{"history": false}'>
   {% endblock %}
   {% block head_css %}
   <link rel="stylesheet" href="{{ url_for('admin:statics', path='css/tabler.min.css') }}">
@@ -36,6 +38,7 @@
   <script type="text/javascript" src="{{ url_for('admin:statics', path='js/tabler.min.js') }}"></script>
   <script type="text/javascript" src="{{ url_for('admin:statics', path='js/select2.full.min.js') }}"></script>
   <script type="text/javascript" src="{{ url_for('admin:statics', path='js/flatpickr.min.js') }}"></script>
+  <script type="text/javascript" src="{{ url_for('admin:statics', path='vendor/htmx/htmx.min.js') }}"></script>
   <script type="text/javascript" src="{{ url_for('admin:statics', path='js/main.js') }}"></script>
   {% endblock %}
   {% block tail %}

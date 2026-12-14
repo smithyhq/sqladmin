@@ -56,6 +56,7 @@ from the admin itself.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -106,6 +107,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
     from sqlalchemy.sql import Select
 
+    from sqladmin._types import MODEL_ATTR
     from sqladmin.application import BaseAdmin
 
 __all__ = [
@@ -559,7 +561,9 @@ class GroupAdmin(ModelView):
             getattr(self.model, self.accesses_attr),
         ]
 
-    async def scaffold_form(self, rules: list[str] | None = None) -> type[Form]:
+    async def scaffold_form(
+        self, rules: Sequence[MODEL_ATTR] | None = None
+    ) -> type[Form]:
         base_form = await super().scaffold_form(rules)
         return type(
             "GroupPermissionForm",

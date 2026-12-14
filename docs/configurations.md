@@ -414,9 +414,18 @@ The forms are based on `WTForms` package and include the following options:
 - `form_ajax_refs`: Use Ajax with Select2 for loading relationship models async. This is use ful when the related model has a lot of records.
 - `form_converter`: Allow adding custom converters to support additional column types.
 - `form_edit_query`: A method with the signature of `(request) -> stmt` which can customize the edit form data.
-- `form_rules`: List of form rules to manage rendering and behaviour of form.
-- `form_create_rules`: List of form rules to manage rendering and behaviour of form in create page.
-- `form_edit_rules`: List of form rules to manage rendering and behaviour of form in edit page.
+- `form_rules`: Shared list of model fields controlling visibility and order in both create and edit forms. When non-empty, takes precedence over `form_create_rules` and `form_edit_rules`.
+- `form_create_rules`: List of model fields controlling visibility and order in the create form. Ignored when `form_rules` is non-empty.
+- `form_edit_rules`: List of model fields controlling visibility and order in the edit form. Ignored when `form_rules` is non-empty.
+
+Form rules accept model field names as strings or SQLAlchemy attributes
+(`User.name`). Their order determines the rendering order. Fields must also be
+part of the form columns, i.e. included in `form_columns` if set and not
+excluded by `form_excluded_columns`. Unknown names are ignored, duplicate names
+render a field once, and empty rules preserve the existing default ordering,
+determined by `form_columns` when configured, otherwise by the model's default
+field order. If none of the configured rules match an eligible field, an
+`ImproperlyConfigured` error is raised when the view is initialized.
 
 !!! example
 

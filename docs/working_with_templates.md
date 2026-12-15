@@ -197,19 +197,27 @@ fully replaced one of these templates, update your copy:
 
 - **`list.html`:** an old copy still works, but loads the whole page for
   every sort, page and page size change. To swap only the list, extend
-  `sqladmin/partial.html` for htmx requests, wrap the actions bar, table,
-  pagination and filters in the `list-content` element, and add
-  `hx-boost:inherited="true"` to the `<thead>`, the pagination `<ul>` and the
+  `sqladmin/partial.html` for list swaps, give the element that holds the
+  actions bar, table, pagination and filters the `list-content` id, and copy
+  the `list_links` attributes onto the `<thead>`, the pagination `<ul>` and the
   page size `dropdown-menu`:
 
     ```html
     {% extends "sqladmin/partial.html" if htmx_partial else "sqladmin/layout.html" %}
+    {% set list_links %}hx-boost:inherited="true" hx-target:inherited="#list-content"
+      hx-select:inherited="#list-content" hx-swap:inherited="outerHTML show:top showTarget:window"
+      hx-sync:inherited="#list-content:replace"{% endset %}
     ...
-    <div class="d-flex min-w-0" id="list-content" hx-target:inherited="#list-content"
-      hx-select:inherited="#list-content" hx-swap:inherited="outerHTML show:window:top">
+    <div class="d-flex min-w-0" id="list-content">
     ...
-    <thead hx-boost:inherited="true">
+    <thead {{ list_links }}>
     ```
+
+  A template that extends `sqladmin/list.html` and overrides the
+  `model_list_table` block can add `{{ list_links }}` to its `<thead>`.
+
+- **`layout.html`:** add `data-lang="{{ code }}"` to the language links, so
+  switching language after a sort or page change keeps the sort and page.
 
 - **`head_meta` block without `{{ super() }}`:** with the 0.34 tag,
   `{"history": false}`, a sort or page change does not update the URL; without
@@ -221,8 +229,8 @@ fully replaced one of these templates, update your copy:
 
 The delete endpoint still returns the next URL as plain text, and now also
 sends it in the `HX-Redirect` header. The list endpoint returns only the page
-content, without the layout, for htmx requests (the `HX-Request: true`
-header), except htmx's own Back and Forward requests.
+content, without the layout, for requests that swap `#list-content` (the
+`HX-Target` header); other htmx requests get the full page.
 
 ## Customizing Jinja2 environment
 

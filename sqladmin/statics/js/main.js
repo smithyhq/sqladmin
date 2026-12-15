@@ -518,35 +518,56 @@ $(':input[data-role="select2-ajax"]').each(function () {
 });
 
 
-// The list's sort and page links swap its content, so these handlers listen
-// on the document to also reach what was swapped in.
-
-// Checkbox select
+// Checkbox select. This and the bulk delete and custom action handlers below
+// listen on the document, so they also work after the list was swapped.
 $(document).on('click', '#select-all', function () {
   $('input.select-box:checkbox').prop('checked', this.checked);
 });
 
-// The list's sort and page links swap part of the page with htmx.
+// The list's sort, page and page size links swap #list-content with htmx
+// (list_links in list.html).
 function isListLink(element) {
-  return element instanceof Element && element.closest('#list-content') !== null;
+  return element instanceof HTMLAnchorElement &&
+    element.closest('#list-content [hx-boost\\:inherited]') !== null;
 }
 
-// A failed swap would empty the list: load the link as a normal page instead,
-// so the user sees the error page.
-function loadListLinkAsPage(event) {
-  if (isListLink(event.target)) {
-    if (event.detail.ctx) {
-      event.detail.ctx.swap = 'none';
-    }
-    window.location.href = event.target.href;
+function loadAsPage(link) {
+  window.location.href = link.href;
+}
+
+// An error page or a response without the list (such as a proxy's login page)
+// would empty the list: load the link as a normal page instead. Cancelling
+// here also keeps the URL out of the history.
+document.addEventListener('htmx:before:swap', function (event) {
+  if (!isListLink(event.target)) {
+    return;
   }
-}
-document.addEventListener('htmx:response:error', loadListLinkAsPage);
-document.addEventListener('htmx:error', loadListLinkAsPage);
+  var ctx = event.detail.ctx;
+  var page = new DOMParser().parseFromString(ctx.text || '', 'text/html');
+  if (ctx.response.status >= 400 || !page.getElementById('list-content')) {
+    event.preventDefault();
+    loadAsPage(event.target);
+    return;
+  }
+  // Tooltips of the rows about to be removed.
+  document.querySelectorAll('#list-content [data-bs-toggle="tooltip"]').forEach(function (element) {
+    var tooltip = window.tabler.bootstrap.Tooltip.getInstance(element);
+    if (tooltip) {
+      tooltip.dispose();
+    }
+  });
+});
 
+// No response at all: the network failed.
+document.addEventListener('htmx:error', function (event) {
+  if (isListLink(event.target)) {
+    loadAsPage(event.target);
+  }
+});
+
+// Tabler sets up tooltips only on page load; same delay as tabler.min.js.
 document.addEventListener('htmx:after:swap', function () {
-  // Tabler sets up tooltips only on page load; same options as tabler.min.js.
-  document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (element) {
+  document.querySelectorAll('#list-content [data-bs-toggle="tooltip"]').forEach(function (element) {
     window.tabler.bootstrap.Tooltip.getOrCreateInstance(element, { delay: { show: 50, hide: 50 } });
   });
 });
@@ -554,9 +575,9 @@ document.addEventListener('htmx:after:swap', function () {
 // The language links outside the list keep the URL of the page load: move
 // them to the URL htmx pushed, so a switch keeps the sort and page.
 document.addEventListener('htmx:after:history:update', function () {
-  document.querySelectorAll('#topbar-end a.dropdown-item[href]').forEach(function (link) {
+  document.querySelectorAll('a[data-lang]').forEach(function (link) {
     var url = new URL(window.location.href);
-    url.searchParams.set('lang', new URL(link.href).searchParams.get('lang'));
+    url.searchParams.set('lang', link.dataset.lang);
     link.href = url.href;
   });
 });

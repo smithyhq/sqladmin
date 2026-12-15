@@ -1,5 +1,10 @@
 {# htmx requests get only the content block, see partial.html. #}
 {% extends "sqladmin/partial.html" if htmx_partial else "sqladmin/layout.html" %}
+{# The links inside get the next list from the server and swap it in with htmx.
+   A newer click cancels the one still loading. #}
+{% set list_links %}hx-boost:inherited="true" hx-target:inherited="#list-content"
+  hx-select:inherited="#list-content" hx-swap:inherited="outerHTML show:top showTarget:window"
+  hx-sync:inherited="#list-content:replace"{% endset %}
 {% block content %}
 {% set show_rows = can_list is not defined or can_list %}
 {% set can_delete_any = show_rows and model_view._can_delete_any(request) %}
@@ -7,10 +12,9 @@
 <div class="container-fluid">
   <div class="row">
     <div class="col-12">
-      {# Sort, page and page size links (hx-boost below) swap this part, which
-         holds the other links built from the current URL, such as filters. #}
-      <div class="d-flex min-w-0" id="list-content" hx-target:inherited="#list-content"
-        hx-select:inherited="#list-content" hx-swap:inherited="outerHTML show:window:top">
+      {# Sort, page and page size links swap this part (see list_links below),
+         which holds the other links built from the current URL, such as filters. #}
+      <div class="d-flex min-w-0" id="list-content">
         <div class="flex-grow-1 me-2 min-w-0">
           <div class="card">
             <div class="card-header">
@@ -123,7 +127,7 @@
             {% block model_list_table %}
             <div class="table-responsive">
               <table class="table card-table table-vcenter text-nowrap">
-                <thead hx-boost:inherited="true">
+                <thead {{ list_links }}>
                   <tr>
                     <th class="w-1"><input class="form-check-input m-0 align-middle" type="checkbox"
                         aria-label="{{ _('Select all') }}" id="select-all"></th>
@@ -227,7 +231,7 @@
                 end=min(pagination.page * pagination.page_size, pagination.count),
                 count=pagination.count) }}
               </p>
-              <ul class="pagination m-0 ms-auto" hx-boost:inherited="true">
+              <ul class="pagination m-0 ms-auto" {{ list_links }}>
                 <li class="page-item {% if not pagination.has_previous %}disabled{% endif %}">
                   {% if pagination.has_previous %}
                   <a class="page-link" href="{{ pagination.previous_page.url }}">
@@ -259,7 +263,7 @@
                   aria-expanded="false">
                   {{ _("%(size)s / Page", size=request.query_params.get("pageSize") or model_view.page_size) }}
                 </a>
-                <div class="dropdown-menu" hx-boost:inherited="true">
+                <div class="dropdown-menu" {{ list_links }}>
                   {% for page_size_option in model_view.page_size_options %}
                   <a class="dropdown-item"
                     href="{{ request.url.include_query_params(pageSize=page_size_option, page=pagination.resize(page_size_option).page) }}">

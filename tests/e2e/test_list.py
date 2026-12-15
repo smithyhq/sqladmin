@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
+import time
 
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import Locator, Page, Route, expect
 
 from .helpers import confirm, expect_rows, open_bulk_delete, row
 
@@ -144,7 +145,7 @@ def test_language_switch_keeps_the_sort(list_page: Page) -> None:
     sort_by_name(list_page)
     expect(list_page).to_have_url(re.compile(r"sort=asc"))
 
-    list_page.get_by_title("Language").click()
+    list_page.get_by_role("link", name="English", exact=True).click()
     list_page.get_by_role("link", name="Deutsch").click()
 
     expect(list_page).to_have_url(re.compile(r"sortBy=name&sort=asc&lang=de"))
@@ -163,3 +164,30 @@ def test_failed_sort_shows_the_error_page(list_page: Page) -> None:
 
     expect(list_page.get_by_role("heading", name="Server broke")).to_be_visible()
     expect(list_page).to_have_url(re.compile(r"sortBy=name&sort=asc"))
+
+
+def test_sort_without_network_shows_the_browser_error(list_page: Page) -> None:
+    list_page.route("**/admin/user/list?sortBy=*", lambda route: route.abort())
+
+    sort_by_name(list_page)
+
+    # Like any failed page load, not a list that silently stays the same.
+    expect(list_page.get_by_role("table")).to_have_count(0)
+
+
+def test_last_of_two_quick_clicks_wins(list_page: Page) -> None:
+    set_page_size(list_page, 2)
+    expect_names(list_page, ["alice", "bob"])
+
+    def slow_page_2(route: Route) -> None:
+        time.sleep(0.5)
+        route.continue_()
+
+    list_page.route("**/admin/user/list?*page=2*", slow_page_2)
+    pagination(list_page).get_by_role("link", name="2", exact=True).click()
+    pagination(list_page).get_by_role("link", name="3", exact=True).click()
+
+    expect_names(list_page, ["broken"])
+    list_page.wait_for_timeout(700)
+    expect_names(list_page, ["broken"])
+    expect(list_page).to_have_url(re.compile(r"page=3"))

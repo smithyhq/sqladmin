@@ -10,6 +10,8 @@ from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 
+from sqladmin.helpers import admin_url_for
+
 
 class AuthenticationBackend:
     """Base class for implementing the Authentication into SQLAdmin.
@@ -124,7 +126,7 @@ def login_required(func: Callable[..., Any]) -> Callable[..., Any]:
                 return _redirect_for_htmx(
                     request,
                     RedirectResponse(
-                        request.url_for("admin:login"),
+                        admin_url_for(request, "login"),
                         status_code=status.HTTP_302_FOUND,
                     ),
                 )

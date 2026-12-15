@@ -51,6 +51,7 @@ class QueryAjaxModelLoader:
         self.fields = options.get("fields", {})
         self.where: AJAX_WHERE_CLAUSES_TYPE | None = options.get("where", None)
         self.order_by = options.get("order_by", [])
+        self.query_options = options.get("options", [])
         self.limit = options.get("limit", DEFAULT_PAGE_SIZE)
 
         pks = get_primary_keys(self.model)
@@ -169,6 +170,8 @@ class QueryAjaxModelLoader:
             return {}
 
         stmt = select(self.model)
+        if self.query_options:
+            stmt = stmt.options(*self.query_options)
         primary_keys = tuple(inspect(self.model).primary_key)
 
         try:
@@ -195,6 +198,8 @@ class QueryAjaxModelLoader:
 
     async def get_list(self, request: Request, term: str) -> list[Any]:
         stmt = select(self.model)
+        if self.query_options:
+            stmt = stmt.options(*self.query_options)
 
         # no type casting to string if a ColumnAssociationProxyInstance is given
         filters = [

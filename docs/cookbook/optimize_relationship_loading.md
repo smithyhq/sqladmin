@@ -102,6 +102,23 @@ As a filter, you can use:
 
 This will allow you to search `Child` objects using the `id` field while also ordering the results.
 
+Use `options` to pass SQLAlchemy query loader options to both AJAX search and
+primary-key lookup queries. This is useful when the related model's `__str__`
+method accesses another relationship:
+
+```py
+from sqlalchemy.orm import selectinload
+
+
+class ParentAdmin(ModelView, model=Parent):
+    form_ajax_refs = {
+        "children": {
+            "fields": ("id",),
+            "options": [selectinload(Child.parent)],
+        }
+    }
+```
+
 ### Using `form_columns` or `form_excluded_columns`
 
 Another option, which is not as useful as the previous one, is that you might not need

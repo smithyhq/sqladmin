@@ -47,7 +47,9 @@
             </a>
             <div class="dropdown-menu dropdown-menu-end">
               {% for code in i18n_config.language_switcher %}
+              {% set language_tag = code | replace('_', '-') %}
               <a class="dropdown-item {% if code == get_locale() %}active{% endif %}"
+                lang="{{ language_tag }}" hreflang="{{ language_tag }}"
                 href="{{ request.url.include_query_params(lang=code) }}">
                 {{ get_locale_display_name(code) }}
               </a>

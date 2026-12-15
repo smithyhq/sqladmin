@@ -9,6 +9,7 @@ from sqlalchemy import Column, Integer, String, select
 from sqlalchemy.orm import declarative_base, sessionmaker
 from starlette.applications import Starlette
 from starlette.testclient import TestClient
+from starlette.types import Receive, Scope, Send
 
 from sqladmin import Admin, ModelView
 from sqladmin.i18n import (
@@ -22,6 +23,7 @@ from sqladmin.i18n import (
     format_time,
     get_locale,
     get_locale_display_name,
+    get_text_direction,
     gettext,
     lazy_gettext,
     ngettext,
@@ -179,6 +181,11 @@ def test_get_locale_display_name_falls_back_to_code() -> None:
 def test_get_locale_display_name_uses_cldr() -> None:
     assert get_locale_display_name("az") == "Azərbaycan"
     assert get_locale_display_name("ru") == "Русский"
+
+
+def test_get_text_direction() -> None:
+    assert get_text_direction("fr") == "ltr"
+    assert get_text_direction("ar") == "rtl"
 
 
 def test_format_datetime_is_locale_aware() -> None:
@@ -353,6 +360,88 @@ def test_switcher_absent_without_i18n_config() -> None:
     assert "Azərbaycan" not in response.text
 
 
+def test_html_lang_follows_locale(client: TestClient) -> None:
+    response = client.get("/admin/user/list?lang=fr")
+
+    assert '<html lang="fr" dir="ltr">' in response.text
+
+
+@pytest.mark.parametrize(
+    "headers, expected",
+    [
+        ({}, "de"),
+        ({"Accept-Language": "ru"}, "ru"),
+        ({"Accept-Language": "ru", "Cookie": "language=ja"}, "ja"),
+    ],
+)
+def test_html_lang_without_query_param(headers: dict[str, str], expected: str) -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine, i18n_config=I18nConfig(default_locale="de"))
+    admin.add_view(UserAdmin)
+
+    with TestClient(app) as c:
+        response = c.get("/admin/user/list", headers=headers)
+
+    assert f'<html lang="{expected}" dir="ltr">' in response.text
+
+
+def test_html_dir_for_right_to_left_locale() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine, i18n_config=I18nConfig(default_locale="ar"))
+    admin.add_view(UserAdmin)
+
+    # No right-to-left locale is shipped yet.
+    with mock.patch.dict(
+        "sqladmin.i18n.translations", {"ar": translations[DEFAULT_LOCALE]}
+    ):
+        with TestClient(app) as c:
+            response = c.get("/admin/user/list")
+
+    assert '<html lang="ar" dir="rtl">' in response.text
+
+
+def test_switcher_items_have_their_own_lang() -> None:
+    app = Starlette()
+    admin = Admin(
+        app=app,
+        engine=engine,
+        i18n_config=I18nConfig(language_switcher=["en", "ja", "pt_BR"]),
+    )
+    admin.add_view(UserAdmin)
+
+    with TestClient(app) as c:
+        response = c.get("/admin/user/list")
+
+    assert 'lang="ja" hreflang="ja"' in response.text
+    assert 'lang="pt-BR" hreflang="pt-BR"' in response.text
+
+
+def test_html_lang_without_i18n_config() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine)
+    admin.add_view(UserAdmin)
+
+    with TestClient(app) as c:
+        response = c.get("/admin/user/list")
+
+    assert '<html lang="en" dir="ltr">' in response.text
+
+
+def test_html_lang_ignores_locale_set_without_i18n_config() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine)
+    admin.add_view(UserAdmin)
+
+    async def force_french_locale(scope: Scope, receive: Receive, send: Send) -> None:
+        set_locale("fr")
+        await app(scope, receive, send)
+
+    with TestClient(force_french_locale) as c:
+        response = c.get("/admin/user/list")
+
+    assert '<html lang="en" dir="ltr">' in response.text
+
+
 ######################################################
 ################ CATALOG COMPLETENESS ################
 ######################################################
@@ -507,6 +596,7 @@ def test_fallback_without_babel() -> None:
             assert i18n_module.get_locale() == DEFAULT_LOCALE
             i18n_module.set_locale("az")  # no-op, must not raise
             assert i18n_module.get_locale_display_name("az") == "az"
+            assert i18n_module.get_text_direction("ar") == "ltr"
             assert i18n_module.format_date(datetime.date(2026, 6, 15))
             assert i18n_module.format_time(datetime.time(9, 30))
             tz = datetime.timezone(datetime.timedelta(hours=4))

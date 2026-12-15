@@ -22,6 +22,7 @@ __all__ = [
     "get_locale",
     "set_locale",
     "get_locale_display_name",
+    "get_text_direction",
     "format_datetime",
     "format_date",
     "format_time",
@@ -250,6 +251,10 @@ try:
             return locale
         return display_name[0].upper() + display_name[1:]
 
+    def get_text_direction(locale: str) -> str:
+        """Return the text direction of a locale, ``"ltr"`` or ``"rtl"``."""
+        return Locale.parse(locale).text_direction
+
 except ImportError:
     # Provide a degraded but functional i18n surface when babel is absent:
     # every message is returned untranslated so the admin keeps rendering.
@@ -291,6 +296,9 @@ except ImportError:
 
     def get_locale_display_name(locale: str) -> str:
         return locale
+
+    def get_text_direction(locale: str) -> str:
+        return "ltr"
 
 
 @dataclass

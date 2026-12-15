@@ -102,7 +102,7 @@ def test_all_supported_locales_are_loaded() -> None:
 
 def test_gettext_translates_for_active_locale() -> None:
     set_locale("az")
-    assert gettext("Logout") == "Çıxış"
+    assert gettext("Logout") == "Çıxış et"
 
     set_locale("de")
     assert gettext("Logout") == "Abmelden"

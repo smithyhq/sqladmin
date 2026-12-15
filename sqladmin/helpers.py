@@ -22,6 +22,7 @@ from typing import (
     get_origin,
 )
 
+import anyio
 from sqlalchemy import Column
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import types as sa_types
@@ -165,9 +166,9 @@ def is_http_url(value: Any) -> bool:
     return isinstance(value, str) and value.startswith(("http://", "https://"))
 
 
-def value_is_filepath(value: Any) -> bool:
-    """Check if a value is a filepath."""
-    return isinstance(value, str) and os.path.isfile(value)
+async def value_is_filepath(value: Any) -> bool:
+    """Check if a value is a filepath, off the event loop."""
+    return isinstance(value, str) and await anyio.Path(value).is_file()
 
 
 def resolve_storage_path(value: Any) -> str | None:
@@ -198,12 +199,16 @@ def validate_servable_file_path(path: str, allowed_roots: Sequence[Path]) -> Pat
     if "\x00" in path:
         raise ValueError("Invalid path")
 
+    # No storage root means no directory to serve from, e.g. a plain String
+    # column: never fall back to the working directory.
+    if not allowed_roots:
+        raise ValueError("File path not allowed")
+
     resolved = Path(path).expanduser().resolve()
     if not resolved.is_file():
         raise ValueError("File not found")
 
-    roots = list(allowed_roots) or [Path.cwd().resolve()]
-    for root in roots:
+    for root in allowed_roots:
         root_resolved = Path(root).expanduser().resolve()
         try:
             resolved.relative_to(root_resolved)
@@ -334,6 +339,29 @@ def get_primary_keys(model: Any) -> tuple[Column, ...]:
     return tuple(sa_inspect(model).mapper.primary_key)
 
 
+def get_attr_key_for_column(entity: Any, column: Any) -> str:
+    """Return the mapped attribute name for ``column`` on ``entity``.
+
+    Use this instead of ``column.name`` or ``column.key``: both of those give
+    the database column name, which differs from the Python attribute when a
+    column is mapped under another name, e.g. ``id_ = Column("id", ...)``.
+
+    ``entity`` may be a mapped class, an ``aliased()`` class or a ``Mapper``.
+    Raises ``sqlalchemy.orm.exc.UnmappedColumnError`` if the column is not
+    mapped on ``entity``.
+    """
+    # ``.mapper`` is a no-op for a mapped class or a ``Mapper`` (both inspect
+    # to the ``Mapper`` itself), but it is needed for an ``aliased()`` class,
+    # which inspects to an ``AliasedInsp``.
+    mapper = sa_inspect(entity).mapper
+    return mapper.get_property_by_column(column).key
+
+
+def get_primary_key_attr_names(model: Any) -> tuple[str, ...]:
+    """Return the mapped attribute names of ``model``'s primary key columns."""
+    return tuple(get_attr_key_for_column(model, pk) for pk in get_primary_keys(model))
+
+
 def _coerce_pk_value(value: Any) -> Any:
     """Unwrap an Enum primary key to its underlying value.
 
@@ -350,8 +378,8 @@ def _coerce_pk_value(value: Any) -> Any:
 
 def get_object_identifier(obj: Any) -> Any:
     """Returns a value that uniquely identifies this object."""
-    primary_keys = get_primary_keys(obj)
-    values = [_coerce_pk_value(getattr(obj, pk.name)) for pk in primary_keys]
+    mapper = sa_inspect(obj).mapper
+    values = [_coerce_pk_value(v) for v in mapper.primary_key_from_instance(obj)]
 
     # Unaltered value for tables with a single primary key
     if len(values) == 1:

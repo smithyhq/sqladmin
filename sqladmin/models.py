@@ -8,22 +8,35 @@ import time
 import warnings
 from collections.abc import AsyncGenerator, Callable, Sequence
 from enum import Enum
+from functools import partial
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
     ClassVar,
+    Literal,
     no_type_check,
 )
 from typing import cast as typing_cast
 from urllib.parse import urlencode
 
 import anyio
-from sqlalchemy import Column, String, asc, cast, desc, false, func, inspect, or_
+from sqlalchemy import (
+    Column,
+    ColumnElement,
+    String,
+    asc,
+    cast,
+    desc,
+    false,
+    func,
+    inspect,
+    or_,
+)
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.orm import aliased, selectinload
 from sqlalchemy.orm.collections import InstrumentedList, InstrumentedSet
-from sqlalchemy.orm.exc import DetachedInstanceError
+from sqlalchemy.orm.exc import DetachedInstanceError, UnmappedColumnError
 from sqlalchemy.sql.elements import ClauseElement
 from sqlalchemy.sql.expression import Select, select
 from starlette import status
@@ -32,7 +45,6 @@ from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 from wtforms import Field, Form
-from wtforms.fields.core import UnboundField
 
 from sqladmin._queries import Query
 from sqladmin._types import (
@@ -54,7 +66,7 @@ from sqladmin.authorization import (
     AuthorizationBackend,
     custom_action,
 )
-from sqladmin.exceptions import InvalidModelError
+from sqladmin.exceptions import ImproperlyConfigured, InvalidModelError
 from sqladmin.formatters import BASE_FORMATTERS
 from sqladmin.forms import (
     WTFORMS_ATTRS,
@@ -66,8 +78,10 @@ from sqladmin.helpers import (
     Writer,
     admin_url_for,
     default_encoder,
+    get_attr_key_for_column,
     get_direction,
     get_object_identifier,
+    get_primary_key_attr_names,
     get_primary_keys,
     object_identifier_values,
     prettify_class_name,
@@ -82,6 +96,9 @@ from sqladmin.pretty_export import PrettyExport
 from sqladmin.templating import Jinja2Templates
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
+
     from sqladmin.application import BaseAdmin
 
 __all__ = [
@@ -92,6 +109,7 @@ __all__ = [
 
 
 _ALLOW_ALL = AllowAllAuthorizationBackend()
+
 
 # The ``can_*`` flag that turns each built-in action off (``list`` has none).
 _ACTION_FLAGS: dict[Action, str | None] = {
@@ -130,6 +148,7 @@ class ModelViewMeta(type):
             ) from exc
 
         cls.pk_columns = get_primary_keys(model)
+        cls.pk_attr_names = get_primary_key_attr_names(model)
         cls.identity = slugify_class_name(model.__name__)
         cls.model = model
 
@@ -295,6 +314,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
     # Internals
     pk_columns: ClassVar[tuple[Column]]
+    pk_attr_names: ClassVar[tuple[str, ...]]
     session_maker: ClassVar[SESSION_MAKER]
     is_async: ClassVar[bool] = False
     is_model: ClassVar[bool] = True
@@ -386,6 +406,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             # `request` is a starlette.requests.Request, and is optional
             pass
         ```
+
+    The formatter can also be an `async def` function.
     """
 
     page_size: ClassVar[int] = 10
@@ -522,6 +544,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             # `request` is a starlette.requests.Request, and is optional
             pass
         ```
+
+    The formatter can also be an `async def` function.
     """
 
     save_as: ClassVar[bool] = False
@@ -770,11 +794,19 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         ```
     """
 
-    form_rules: ClassVar[list[str]] = []
-    """List of rendering rules for model creation and edit form.
-    This property changes default form rendering behavior and to rearrange
-    order of rendered fields, add some text between fields, group them, etc.
-    If not set, will use default Flask-Admin form rendering logic.
+    form_rules: ClassVar[Sequence[MODEL_ATTR]] = []
+    """List of model fields controlling the create and edit forms.
+
+    Fields can be given as strings or SQLAlchemy attributes (e.g. `User.name`).
+    The order of this list sets the order in which the fields are rendered.
+    Fields must also be part of the form columns, i.e. included in
+    `form_columns` if set and not excluded by `form_excluded_columns`. Unknown
+    names are ignored and duplicates do not render the field twice. If none of
+    the rules match an eligible field, `ImproperlyConfigured` is raised when
+    the view is initialized.
+
+    If set, this takes precedence over `form_create_rules` and
+    `form_edit_rules`. If not set, those lists are used instead.
 
     ???+ example
         ```python
@@ -786,11 +818,31 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         ```
     """
 
-    form_create_rules: ClassVar[list[str]] = []
-    """Customized rules for the create form. Cannot be specified with `form_rules`."""
+    form_create_rules: ClassVar[Sequence[MODEL_ATTR]] = []
+    """List of model fields controlling the create form.
 
-    form_edit_rules: ClassVar[list[str]] = []
-    """Customized rules for the edit form. Cannot be specified with `form_rules`."""
+    Fields can be given as strings or SQLAlchemy attributes (e.g. `User.name`).
+    The order of this list sets the order in which the fields are rendered.
+    Fields must also be part of the form columns, i.e. included in
+    `form_columns` if set and not excluded by `form_excluded_columns`. Unknown
+    names are ignored and duplicates do not render the field twice. If none of
+    the rules match an eligible field, `ImproperlyConfigured` is raised when
+    the view is initialized.
+    Ignored when `form_rules` is set.
+    """
+
+    form_edit_rules: ClassVar[Sequence[MODEL_ATTR]] = []
+    """List of model fields controlling the edit form.
+
+    Fields can be given as strings or SQLAlchemy attributes (e.g. `User.name`).
+    The order of this list sets the order in which the fields are rendered.
+    Fields must also be part of the form columns, i.e. included in
+    `form_columns` if set and not excluded by `form_excluded_columns`. Unknown
+    names are ignored and duplicates do not render the field twice. If none of
+    the rules match an eligible field, `ImproperlyConfigured` is raised when
+    the view is initialized.
+    Ignored when `form_rules` is set.
+    """
 
     # General options
     column_labels: ClassVar[dict[MODEL_ATTR, str]] = {}
@@ -921,9 +973,15 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
         self._refresh_form_rules_cache()
 
+        if self.form is None:
+            self._resolve_form_rules(self._form_create_rules)
+            if self._form_edit_rules is not self._form_create_rules:
+                self._resolve_form_rules(self._form_edit_rules)
+
         self._custom_actions_in_list: dict[str, str] = {}
         self._custom_actions_in_detail: dict[str, str] = {}
         self._custom_actions_confirmation: dict[str, str] = {}
+        self._custom_actions_methods: dict[str, Literal["GET", "POST"]] = {}
 
         self._column_type_formatters = self.column_type_formatters.copy()
         if (
@@ -948,7 +1006,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
                 result = await session.execute(stmt)
                 return result.all()
         else:
-            return self._run_arbitrary_query_sync(stmt)
+            return await anyio.to_thread.run_sync(self._run_arbitrary_query_sync, stmt)
 
     def _run_query_sync(self, stmt: ClauseElement) -> Any:
         with self.session_maker(expire_on_commit=False) as session:
@@ -1028,7 +1086,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
             return [(self.column_default_sort, False)]
 
-        return [(pk.name, False) for pk in self.pk_columns]
+        return [(name, False) for name in self.pk_attr_names]
 
     def _default_formatter(self, value: Any) -> Any:
         value_class = type(value)
@@ -1244,9 +1302,16 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
                     )
                     result[name] = await self._run_query(stmt)
                 else:
-                    fk_value = getattr(
-                        obj, relation.local_remote_pairs[0][0].name, None
-                    )
+                    try:
+                        fk_attr = get_attr_key_for_column(
+                            self._mapper, relation.local_remote_pairs[0][0]
+                        )
+                    except UnmappedColumnError:
+                        # e.g. a custom ``primaryjoin`` on a column left out
+                        # with ``exclude_properties``: leave the field empty.
+                        fk_value = None
+                    else:
+                        fk_value = getattr(obj, fk_attr, None)
                     if fk_value is not None:
                         target_pk = get_primary_keys(target)[0]
                         stmt = select(target).where(target_pk == fk_value)
@@ -1353,6 +1418,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             if formatter
             else self._default_formatter(value)
         )
+        if inspect_module.isawaitable(formatted_value):
+            formatted_value = await formatted_value
         return value, formatted_value
 
     async def get_detail_value(
@@ -1373,6 +1440,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             if formatter
             else self._default_formatter_detail(value)
         )
+        if inspect_module.isawaitable(formatted_value):
+            formatted_value = await formatted_value
         return value, formatted_value
 
     def _build_column_list(
@@ -1405,7 +1474,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         return self._build_column_list(
             include=column_list,
             exclude=column_exclude_list,
-            defaults=[pk.name for pk in self.pk_columns],
+            defaults=list(self.pk_attr_names),
         )
 
     def get_details_columns(self) -> builtins.list[str]:
@@ -1466,22 +1535,47 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         )
 
     async def on_model_change(
-        self, data: dict, model: Any, is_created: bool, request: Request
+        self,
+        data: dict,
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
     ) -> None:
         """Perform some actions before a model is created or updated.
         By default does nothing.
+
+        ``session`` is the SQLAlchemy session used for the change. Writes
+        made through it are committed together with the model change.
+        Overrides that do not declare a ``session`` parameter are called
+        without it.
+
+        Raise ``sqladmin.ModelValidationError`` here to reject the save and
+        show messages on the form. Nothing is written to the database.
         """
 
     async def after_model_change(
-        self, data: dict, model: Any, is_created: bool, request: Request
+        self,
+        data: dict,
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
     ) -> Response | None:
         """Perform some actions after a model was created
         or updated and committed to the database.
+
+        ``session`` is the SQLAlchemy session used for the change. It has
+        already been committed, so writes made through it need their own
+        ``commit`` and are not atomic with the model change.
 
         The return value controls the HTTP response:
 
         * ``None`` (default) -- redirect as usual.
         * ``Response`` -- return a custom Starlette ``Response`` directly.
+
+        Do not raise ``ModelValidationError`` here: the change is already
+        committed, so it is turned into ``ImproperlyConfigured``.
         """
 
     async def list_context(self, request: Request) -> dict[str, Any]:
@@ -1554,15 +1648,56 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         await self._emit_audit(request, "update", pk, data)
         return obj
 
-    async def on_model_delete(self, model: Any, request: Request) -> None:
+    async def on_model_delete(
+        self,
+        model: Any,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
         """Perform some actions before a model is deleted.
         By default does nothing.
+
+        ``session`` is the SQLAlchemy session used for the delete. Writes
+        made through it are committed together with the delete.
         """
 
-    async def after_model_delete(self, model: Any, request: Request) -> None:
+    async def after_model_delete(
+        self,
+        model: Any,
+        request: Request,
+        session: Session | AsyncSession | None = None,
+    ) -> None:
         """Perform some actions after a model is deleted.
         By default do nothing.
+
+        ``session`` has already been committed, so writes made through it
+        need their own ``commit`` and are not atomic with the delete.
         """
+
+    def _bind_hook(
+        self, name: str, session: Session | AsyncSession
+    ) -> Callable[..., Any]:
+        """Return the lifecycle hook ``name``, with ``session`` bound if it takes it.
+
+        The session is only passed to hooks that declare a parameter named
+        ``session``, so overrides written before it was added keep working.
+        A bare ``**kwargs`` does not count: a wrapper such as a decorator
+        without ``functools.wraps`` would forward it to a hook that cannot
+        take it.
+        """
+        hook = getattr(self, name)
+        try:
+            parameters = inspect_module.signature(hook).parameters
+        except (TypeError, ValueError):
+            return hook
+
+        parameter = parameters.get("session")
+        if parameter is not None and parameter.kind in {
+            inspect_module.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect_module.Parameter.KEYWORD_ONLY,
+        }:
+            return partial(hook, session=session)
+        return hook
 
     def _authorization_actions(self) -> Sequence[str]:
         # A grant for an action the view has switched off opens nothing.
@@ -1662,17 +1797,18 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         """
 
     async def scaffold_form(
-        self, rules: builtins.list[str] | None = None
+        self, rules: Sequence[MODEL_ATTR] | None = None
     ) -> type[Form]:
         if self.form is not None:
             return self.form
 
+        only = self._resolve_form_rules(rules)
         self._ajax_relation_names = set(self._form_ajax_refs.keys())
 
         form = await get_model_form(
             model=self.model,
             session_maker=self.session_maker,
-            only=self._form_prop_names,
+            only=only,
             column_labels=self._column_labels,
             form_args=self.form_args,
             form_widget_args=self.form_widget_args,
@@ -1682,8 +1818,6 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             form_include_pk=self.form_include_pk,
             form_converter=self.form_converter,
         )
-        if rules:
-            self._validate_form_class(rules, form)
         return form
 
     def search_placeholder(self) -> str:
@@ -1713,11 +1847,17 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         """Join relationship paths and return the statement and target model.
 
         Navigates through a dotted relationship path (e.g. ``user.profile.role``)
-        and joins each segment via its relationship attribute, which lets
+        and outer-joins each segment via its relationship attribute, which lets
         SQLAlchemy pick the correct foreign key when a model has multiple
-        relationships to the same target. Paths are tracked to avoid duplicate
-        joins within a single call; SQLAlchemy itself dedupes joins on the same
-        relationship attribute across calls.
+        relationships to the same target, and keeps rows without a related
+        object. Paths are tracked to avoid duplicate joins within a single call;
+        SQLAlchemy itself dedupes joins on the same relationship attribute
+        across calls.
+
+        Only to-one paths should be joined here. Joining a collection, inner or
+        outer, repeats the parent row once per child (an inner join also drops
+        parents without children), so to-many paths are handled with EXISTS in
+        ``search_query`` and with a correlated aggregate in ``sort_query``.
         """
         model = self.model
         parts = field_path.split(".")
@@ -1729,12 +1869,77 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             next_model = relationship_attr.mapper.class_
 
             if current_path not in joined_paths:
-                stmt = stmt.join(relationship_attr)
+                stmt = stmt.outerjoin(relationship_attr)
                 joined_paths.add(current_path)
 
             model = next_model
 
         return stmt, model
+
+    @staticmethod
+    def _is_to_one(relationship_attr: Any) -> bool:
+        return not relationship_attr.property.uselist
+
+    def _path_has_to_many(self, field_path: str) -> bool:
+        """Return True if any relationship segment of the path is a collection."""
+        model = self.model
+        for part in field_path.split(".")[:-1]:
+            relationship_attr = getattr(model, part)
+            if not self._is_to_one(relationship_attr):
+                return True
+            model = relationship_attr.mapper.class_
+        return False
+
+    def _search_expression_any(
+        self, model: Any, parts: builtins.list[str], term: str
+    ) -> ColumnElement[bool]:
+        """Build an EXISTS-based search predicate for a relationship path.
+
+        Collections use ``rel.any(...)`` and to-one relationships use
+        ``rel.has(...)``, so the parent row is neither dropped when it has no
+        related object nor repeated once per matching child.
+        """
+        if len(parts) == 1:
+            return cast(getattr(model, parts[0]), String).ilike(f"%{term}%")
+
+        relationship_attr = getattr(model, parts[0])
+        inner = self._search_expression_any(
+            relationship_attr.mapper.class_, parts[1:], term
+        )
+        if not self._is_to_one(relationship_attr):
+            return relationship_attr.any(inner)
+        return relationship_attr.has(inner)
+
+    def _sort_expression_aggregate(
+        self, field_path: str, is_desc: bool
+    ) -> ColumnElement[Any]:
+        """Build a correlated MIN/MAX subquery for a path through a collection.
+
+        Each parent row gets a single sort value (the smallest child value for
+        ascending, the largest for descending), so the parent is neither
+        dropped when it has no children nor repeated once per child.
+        """
+        parts = field_path.split(".")
+        root = aliased(self.model)
+        current: Any = root
+        joins = []
+        for part in parts[:-1]:
+            relationship_attr = getattr(current, part)
+            target = aliased(relationship_attr.mapper.class_)
+            joins.append(relationship_attr.of_type(target))
+            current = target
+
+        aggregate = func.max if is_desc else func.min
+        subquery = select(aggregate(getattr(current, parts[-1]))).select_from(root)
+        for join in joins:
+            subquery = subquery.join(join)
+
+        mapper = inspect(self.model)
+        for column in mapper.primary_key:
+            key = mapper.get_property_by_column(column).key
+            subquery = subquery.where(getattr(root, key) == getattr(self.model, key))
+
+        return subquery.correlate(self.model).scalar_subquery()
 
     def search_query(self, stmt: Select, term: str) -> Select:
         """Specify the search query given the SQLAlchemy statement
@@ -1750,8 +1955,12 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         joined_paths: set[str] = set()
 
         for field in self._search_fields:
-            stmt, model = self._join_relationship_paths(stmt, field, joined_paths)
             parts = field.split(".")
+            if self._path_has_to_many(field):
+                expressions.append(self._search_expression_any(self.model, parts, term))
+                continue
+
+            stmt, model = self._join_relationship_paths(stmt, field, joined_paths)
             field_attr = getattr(model, parts[-1])
             expressions.append(cast(field_attr, String).ilike(f"%{term}%"))
 
@@ -1837,13 +2046,15 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
         for sort_field, is_desc in sort_fields:
             field_path = self._get_prop_name(sort_field)
-            stmt, model = self._join_relationship_paths(stmt, field_path, joined_paths)
-            parts = field_path.split(".")
-
-            if is_desc:
-                stmt = stmt.order_by(desc(getattr(model, parts[-1])))
+            if self._path_has_to_many(field_path):
+                expression = self._sort_expression_aggregate(field_path, is_desc)
             else:
-                stmt = stmt.order_by(asc(getattr(model, parts[-1])))
+                stmt, model = self._join_relationship_paths(
+                    stmt, field_path, joined_paths
+                )
+                expression = getattr(model, field_path.split(".")[-1])
+
+            stmt = stmt.order_by(desc(expression) if is_desc else asc(expression))
 
         return stmt
 
@@ -1951,19 +2162,21 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             self._form_create_rules = self.form_create_rules
             self._form_edit_rules = self.form_edit_rules
 
-    def _validate_form_class(
-        self, ruleset: builtins.list[Any], form_class: type[Form]
-    ) -> None:
-        form_fields = []
-        for name, obj in form_class.__dict__.items():
-            if isinstance(obj, UnboundField):
-                form_fields.append(name)
+    def _resolve_form_rules(
+        self, rules: Sequence[MODEL_ATTR] | None
+    ) -> builtins.list[str]:
+        if not rules:
+            return self._form_prop_names
 
-        missing_fields = []
-        if ruleset:
-            for field_name in form_fields:
-                if field_name not in ruleset:
-                    missing_fields.append(field_name)
+        eligible = set(self._form_prop_names)
+        normalized = (self._get_prop_name(rule) for rule in rules)
+        only = [name for name in dict.fromkeys(normalized) if name in eligible]
 
-        for field_name in missing_fields:
-            delattr(form_class, field_name)
+        if not only:
+            raise ImproperlyConfigured(
+                f"{type(self).__name__} form rules do not match any eligible "
+                f"form field. Configured rules: {list(rules)}. "
+                f"Eligible fields: {self._form_prop_names}."
+            )
+
+        return only

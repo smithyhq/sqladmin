@@ -109,6 +109,20 @@ Ready to contribute? Here's how to set up `sqladmin` for local development.
 
     Note: test coverage must not drop below 95%.
 
+    Changes to the admin pages (templates, JavaScript, CSS) should also pass
+    the browser tests in `tests/e2e`. They use [Playwright](https://playwright.dev/python/)
+    and are not part of `make test`:
+
+    ```
+    $ make test-e2e
+    ```
+
+    These tests describe what a user sees and does, never how the page does
+    it, so they keep passing when the JavaScript behind a page changes.
+    Find elements by role and visible text, such as
+    `page.get_by_role("button", name="Delete")`, not by CSS classes, ids or
+    `data-*` attributes.
+
 8. Commit your changes following the [commit message conventions](#commit-message-conventions)
    and push your branch to GitHub:
 
@@ -119,6 +133,22 @@ Ready to contribute? Here's how to set up `sqladmin` for local development.
     ```
 
 9. Submit a pull request through the GitHub website.
+
+## Front-end Libraries
+
+Some front-end libraries are vendored into `sqladmin/statics/vendor/`.
+Their versions are pinned in `package.json`, and Dependabot opens PRs to bump them.
+To update the copied files, install [Node.js](https://nodejs.org/) and run
+`make vendor` on the branch. To change a version by hand, update the pin and
+the lock file first:
+
+```
+$ npm install --save-exact --ignore-scripts htmx.org@<version>
+$ make vendor
+```
+
+Commit the changed files under `sqladmin/statics/vendor/` together with
+`package.json` and `package-lock.json`. CI fails if they do not match.
 
 ## Branch Naming Conventions
 

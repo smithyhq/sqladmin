@@ -27,8 +27,16 @@ LOCALE ?=
 setup:
 	uv sync --all-groups
 
+vendor:
+	npm ci --ignore-scripts
+	sh scripts/vendor.sh
+
 test:
 	uv run coverage run -a --concurrency=thread,greenlet -m pytest $(ARGS)
+
+test-e2e:
+	uv run --group e2e playwright install chromium
+	uv run --group e2e pytest tests/e2e --browser chromium $(ARGS)
 
 cov:
 	uv run coverage report
@@ -73,4 +81,4 @@ publish:
 	uv publish
 
 
-.PHONY: setup test cov lint-check lint-format i18n-extract i18n-init i18n-compile docs-build docs-serve build publish
+.PHONY: setup vendor test test-e2e cov lint-check lint-format i18n-extract i18n-init i18n-compile docs-build docs-serve build publish

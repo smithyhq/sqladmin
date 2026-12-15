@@ -136,6 +136,62 @@ For example, if there is some Javascript you want to run on every page, you can 
 
 If your customizations are so extensive that using blocks isn't sufficient, you can completely replace a default template. To do this, copy the existing template from SQLAdmin's `templates/sqladmin` into your project's `templates/sqladmin` directory without using `extends`. It will then be loaded instead of the one in the package, bypassing the original entirely.
 
+## JavaScript and htmx
+
+SQLAdmin loads [htmx](https://htmx.org/) 4 on every page from `base.html`,
+before its own `main.js`, so you can use `hx-*` attributes in your templates.
+Here `/notify` stands for an endpoint of your own application:
+
+!!! example
+
+    ```html title="myproject/templates/sqladmin/custom_details.html"
+    {% extends "sqladmin/details.html" %}
+    {% block content %}
+        {{ super() }}
+        <button hx-post="/notify" hx-swap="outerHTML">Notify the owner</button>
+    {% endblock %}
+    ```
+
+htmx history is off on admin pages. To turn it on, override the `head_meta`
+block and leave out the `htmx-config` meta tag.
+
+Write the attributes for htmx 4. For code written for htmx 2, see
+[What's new in htmx 4](https://four.htmx.org/docs/whats-new-in-htmx-4), or load
+the [htmx-2-compat](https://four.htmx.org/extensions/htmx-2-compat) extension
+in `tail_js` after `{{ super() }}`; it changes htmx's defaults on every admin
+page. Do not load a second copy of htmx.
+
+### Upgrading templates that override SQLAdmin's
+
+Templates that use `{% extends %}` and `{{ super() }}` need no change. If you
+fully replaced one of these templates, update your copy:
+
+- **`base.html`, or a `tail_js` block without `{{ super() }}`:** load htmx
+  before `main.js`, or deleting does nothing:
+
+    ```html
+    <script src="{{ url_for('admin:statics', path='vendor/htmx/htmx.min.js') }}"></script>
+    <script src="{{ url_for('admin:statics', path='js/main.js') }}"></script>
+    ```
+
+- **`modals/delete.html`:** an old copy still deletes, as long as the confirm
+  button keeps its `id`; its `data-url` attribute is no longer read. Copy the
+  new attributes to ignore a double click, keep a slow delete from timing out,
+  and show translated texts:
+
+    ```html
+    <div id="modal-delete-text" class="text-muted"
+         data-template="{{ _('This will permanently delete %(name)s %(pk)s?', name='{name}', pk='{pk}') }}"></div>
+    ...
+    <button id="modal-delete-button" hx-swap="none" hx-sync="this:drop"
+            hx-config='{"timeout": 0}'
+            data-error-text="{{ _('The request failed') }}"
+            class="btn btn-danger w-100">
+    ```
+
+The delete endpoint still returns the next URL as plain text, and now also
+sends it in the `HX-Redirect` header.
+
 ## Customizing Jinja2 environment
 
 You can add custom environment options to use it on your custom templates. First set up a project:

@@ -1,5 +1,6 @@
 import enum
 import json
+import re
 from collections.abc import Callable, Generator
 from typing import Any
 
@@ -15,6 +16,7 @@ from sqlalchemy import (
     String,
     event,
     func,
+    inspect,
     select,
 )
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -25,6 +27,7 @@ from starlette.requests import Request
 from starlette.testclient import TestClient
 
 from sqladmin import Admin, ModelView
+from sqladmin.exceptions import ImproperlyConfigured, ModelValidationError
 from tests.common import sync_engine as engine
 
 Base = declarative_base()
@@ -154,6 +157,14 @@ class Product(Base):
     is_sold = Column(Boolean, nullable=False)
 
 
+class SyncValidation(Base):
+    __tablename__ = "sync_validation"
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    # Clashes with a WTForms attribute, so its form field is named "data_".
+    data = Column(String)
+
+
 @pytest.fixture(autouse=True)
 def prepare_database() -> Generator[None, None, None]:
     Base.metadata.create_all(engine)
@@ -238,6 +249,37 @@ class WorkerAdmin(ModelView, model=Worker):
     column_details_list = [Worker.id, Worker.person_name]
 
 
+class SyncValidationAdmin(ModelView, model=SyncValidation):
+    column_list = [SyncValidation.name]
+
+    async def on_model_change(
+        self, data: dict, model: Any, is_created: bool, request: Request
+    ) -> None:
+        name = data.get("name")
+        if name == "invalid":
+            raise ModelValidationError(name="This name is forbidden")
+        if name == "formlevel":
+            raise ModelValidationError("Cross-field check failed")
+        if name == "anything":
+            raise ModelValidationError()
+        if name == "mixed":
+            raise ModelValidationError(
+                "Cross-field check failed", name="This name is forbidden"
+            )
+        if name == "datacol":
+            raise ModelValidationError(data="Data is invalid")
+        if name == "unknown":
+            raise ModelValidationError(nope="Unknown field message")
+        if name == "multi":
+            raise ModelValidationError("First problem", "Second problem")
+
+    async def after_model_change(
+        self, data: dict, model: Any, is_created: bool, request: Request
+    ) -> None:
+        if data.get("name") == "after":
+            raise ModelValidationError("Raised after commit")
+
+
 admin.add_view(UserAdmin)
 admin.add_view(AddressAdmin)
 admin.add_view(ProfileAdmin)
@@ -245,6 +287,20 @@ admin.add_view(MovieAdmin)
 admin.add_view(ProductAdmin)
 admin.add_view(PersonAdmin)
 admin.add_view(WorkerAdmin)
+admin.add_view(SyncValidationAdmin)
+
+_FORM_CONTROL_ID = re.compile(r'<(?:input|select|textarea)\b[^>]*\bid="([^"]+)"')
+
+
+def _rendered_form_field_ids(html: str) -> list[str]:
+    marker = '<fieldset class="form-fieldset">'
+    assert marker in html, "expected form fieldset was not rendered"
+
+    fieldset = html.split(marker, 1)[1]
+    assert "</fieldset>" in fieldset, "form fieldset was not closed"
+
+    fieldset = fieldset.split("</fieldset>", 1)[0]
+    return _FORM_CONTROL_ID.findall(fieldset)
 
 
 def _parse_ndjson_events(content: str) -> list[dict]:
@@ -539,6 +595,7 @@ def test_delete_endpoint_not_found_response(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert "error=404%3A+Object+not+found" in response.text
+    assert response.headers["HX-Redirect"] == response.text
 
     with session_maker() as s:
         assert s.query(User).count() == 0
@@ -556,6 +613,8 @@ def test_delete_endpoint(client: TestClient) -> None:
     response = client.delete("/admin/user/delete?pks=1")
 
     assert response.status_code == 200
+    assert response.text == "http://testserver/admin/user/list"
+    assert response.headers["HX-Redirect"] == response.text
 
     with session_maker() as s:
         assert s.query(User).count() == 0
@@ -582,6 +641,47 @@ def test_create_endpoint_get_form(client: TestClient) -> None:
         in response.text
     )
     assert '<select class="form-control" id="status" name="status">' in response.text
+
+
+def test_form_field_order_follows_configured_rules(client: TestClient) -> None:
+    response = client.get("/admin/user/create")
+
+    assert response.status_code == 200
+    expected_create = [
+        "name",
+        "email",
+        "addresses",
+        "profile",
+        "birthdate",
+        "status",
+    ]
+    field_ids = _rendered_form_field_ids(response.text)
+    ids = [name for name in field_ids if name in expected_create]
+    assert ids == expected_create
+    assert "meta_data" not in field_ids
+
+    with session_maker() as session:
+        user = User(name="Joe")
+        session.add(user)
+        session.flush()
+        user_id = user.id
+        session.commit()
+
+    response = client.get(f"/admin/user/edit/{user_id}")
+
+    assert response.status_code == 200
+    expected_edit = [
+        "name",
+        "email",
+        "addresses",
+        "profile",
+        "birthdate",
+    ]
+    field_ids = _rendered_form_field_ids(response.text)
+    ids = [name for name in field_ids if name in expected_edit]
+    assert ids == expected_edit
+    assert "meta_data" not in field_ids
+    assert "status" not in field_ids
 
 
 def test_create_endpoint_with_required_fields(client: TestClient) -> None:
@@ -881,6 +981,42 @@ def test_update_submit_form(client: TestClient) -> None:
         result = s.execute(stmt).all()
     for address in result:
         assert address[0].user_id == 1
+
+
+def test_update_loads_form_relations_before_on_model_change() -> None:
+    """With a sync engine on_model_change runs on the event loop, so the
+    relations in the form must already be loaded there."""
+
+    unloaded: list[bool] = []
+
+    class CheckingUserAdmin(ModelView, model=User):
+        form_columns = [User.name, User.addresses]
+
+        async def on_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            unloaded.append("addresses" in inspect(model).unloaded)
+
+    with session_maker() as session:
+        user = User(name="Joe")
+        session.add(user)
+        session.flush()
+        session.add(Address(user=user))
+        session.commit()
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(CheckingUserAdmin)
+
+    with TestClient(app=local_app, base_url="http://testserver") as local_client:
+        response = local_client.post(
+            "/admin/user/edit/1",
+            data={"name": "Jack", "addresses": ["1"]},
+            follow_redirects=False,
+        )
+
+    assert response.status_code == 302
+    assert unloaded == [False]
 
 
 def test_update_wtforms_reserved_filed_names(client: TestClient) -> None:
@@ -2015,3 +2151,308 @@ def test_import_csv_on_import_row_hook(client: TestClient) -> None:
             select(User).where(User.name == "Hooked_imported")
         ).scalar_one()
     assert user.status == Status.ACTIVE
+
+
+def test_model_hooks_receive_session(client: TestClient) -> None:
+    calls: list[tuple[str, Any, bool]] = []
+
+    class SessionHookProductAdmin(ModelView, model=Product):
+        async def on_model_change(
+            self,
+            data: dict,
+            model: Any,
+            is_created: bool,
+            request: Request,
+            session: Session | None = None,
+        ) -> None:
+            calls.append(("on_change", session, model in session))
+            # Written through the hook session: committed with the main change.
+            session.add(Movie())
+
+        async def after_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            calls.append(("after_change", None, is_created))
+
+        async def on_model_delete(
+            self, model: Any, request: Request, *, session: Session | None = None
+        ) -> None:
+            calls.append(("on_delete", session, model in session))
+            session.add(Movie())
+
+        async def after_model_delete(self, model: Any, request: Request) -> None:
+            calls.append(("after_delete", None, True))
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(SessionHookProductAdmin)
+
+    with TestClient(app=local_app, base_url="http://testserver") as local_client:
+        response = local_client.post(
+            "/admin/product/create",
+            data={"name": "RAM", "price": "1", "is_sold": "y"},
+            follow_redirects=False,
+        )
+        assert response.status_code == 302
+
+        response = local_client.post(
+            "/admin/product/edit/1",
+            data={"name": "RAM edited", "price": "2", "is_sold": "y"},
+            follow_redirects=False,
+        )
+        assert response.status_code == 302
+
+        response = local_client.delete("/admin/product/delete?pks=1")
+        assert response.status_code == 200
+
+    assert [name for name, _, _ in calls] == [
+        "on_change",
+        "after_change",
+        "on_change",
+        "after_change",
+        "on_delete",
+        "after_delete",
+    ]
+    assert all(isinstance(s, Session) for name, s, _ in calls if name.startswith("on"))
+    # On create the hook runs before ``session.add(obj)``, so the new object
+    # is not in the session yet. On edit and delete the loaded object is.
+    assert calls[0][2] is False
+    assert calls[2][2] is True
+    assert calls[4][2] is True
+
+    with session_maker() as s:
+        assert s.execute(select(func.count(Movie.id))).scalar_one() == 3
+        assert s.execute(select(func.count(Product.id))).scalar_one() == 0
+
+
+def test_after_model_hooks_receive_committed_session(client: TestClient) -> None:
+    calls: list[str] = []
+
+    class AfterSessionProductAdmin(ModelView, model=Product):
+        async def on_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            calls.append("on_change")
+
+        async def after_model_change(
+            self,
+            data: dict,
+            model: Any,
+            is_created: bool,
+            request: Request,
+            session: Session | None = None,
+        ) -> None:
+            assert isinstance(session, Session)
+            calls.append("after_change")
+            # The main change is already committed; this write needs its own.
+            session.add(Movie())
+            session.commit()
+
+        async def on_model_delete(self, model: Any, request: Request) -> None:
+            calls.append("on_delete")
+
+        async def after_model_delete(
+            self, model: Any, request: Request, session: Session | None = None
+        ) -> None:
+            assert isinstance(session, Session)
+            calls.append("after_delete")
+            session.add(Movie())
+            session.commit()
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(AfterSessionProductAdmin)
+
+    with TestClient(app=local_app, base_url="http://testserver") as local_client:
+        response = local_client.post(
+            "/admin/product/create",
+            data={"name": "RAM", "price": "1", "is_sold": "y"},
+            follow_redirects=False,
+        )
+        assert response.status_code == 302
+
+        response = local_client.delete("/admin/product/delete?pks=1")
+        assert response.status_code == 200
+
+    assert calls == ["on_change", "after_change", "on_delete", "after_delete"]
+    with session_maker() as s:
+        assert s.execute(select(func.count(Movie.id))).scalar_one() == 2
+
+
+def test_validation_error(client: TestClient) -> None:
+    # Test creation with invalid data (field error)
+    response = client.post(
+        "/admin/sync-validation/create",
+        data={"name": "invalid"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"This name is forbidden" in response.content
+
+    # Nothing was saved
+    with session_maker() as session:
+        rejected = (
+            session.execute(
+                select(SyncValidation).where(SyncValidation.name == "invalid")
+            )
+        ).scalar_one_or_none()
+    assert rejected is None
+
+    # Test creation with valid data
+    response = client.post(
+        "/admin/sync-validation/create",
+        data={"name": "valid"},
+    )
+
+    assert response.status_code == 200
+
+    # Verify the record was created
+    with session_maker() as session:
+        obj = session.execute(
+            select(SyncValidation).where(SyncValidation.name == "valid")
+        ).scalar_one()
+    assert obj is not None
+
+    # Test edit with field error
+    with session_maker() as session:
+        obj = SyncValidation(id=9999, name="original")
+        session.add(obj)
+        session.commit()
+
+    response = client.post(
+        "/admin/sync-validation/edit/9999",
+        data={"name": "invalid"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"This name is forbidden" in response.content
+
+    # The row is unchanged
+    with session_maker() as session:
+        unchanged = (
+            session.execute(select(SyncValidation).where(SyncValidation.id == 9999))
+        ).scalar_one()
+    assert unchanged.name == "original"
+
+    # Test edit with valid data
+    response = client.post(
+        "/admin/sync-validation/edit/9999",
+        data={"name": "updated"},
+    )
+
+    assert response.status_code == 200
+
+    # Verify the record was updated
+    with session_maker() as session:
+        obj = session.execute(
+            select(SyncValidation).where(SyncValidation.id == 9999)
+        ).scalar_one()
+    assert obj.name == "updated"
+
+
+def test_validation_error_form_level(client: TestClient) -> None:
+    """Test that form-level validation errors are displayed on the page."""
+    # Create a record to edit
+    with session_maker() as session:
+        obj = SyncValidation(id=9998, name="test")
+        session.add(obj)
+        session.commit()
+
+    # Test create with form-level error
+    response = client.post(
+        "/admin/sync-validation/create",
+        data={"name": "formlevel"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Cross-field check failed" in response.content
+
+    # Test edit with form-level error
+    response = client.post(
+        "/admin/sync-validation/edit/9998",
+        data={"name": "formlevel"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Cross-field check failed" in response.content
+
+    # Test create with bare form-level error
+    response = client.post(
+        "/admin/sync-validation/create",
+        data={"name": "anything"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Validation error" in response.content
+
+    # Test edit with bare form-level error
+    response = client.post(
+        "/admin/sync-validation/edit/9998",
+        data={"name": "anything"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Validation error" in response.content
+
+
+MODEL_VALIDATION_CASES = [
+    pytest.param(
+        "mixed",
+        [
+            b'alert-preline" role="alert">Cross-field check failed<',
+            b'<div class="invalid-feedback">This name is forbidden</div>',
+        ],
+        id="form-and-field",
+    ),
+    pytest.param(
+        "invalid",
+        [
+            b"Please correct the errors below.",
+            b'<div class="invalid-feedback">This name is forbidden</div>',
+        ],
+        id="field-only-summary",
+    ),
+    pytest.param(
+        "datacol",
+        [b'<div class="invalid-feedback">Data is invalid</div>'],
+        id="reserved-column-name",
+    ),
+    pytest.param(
+        "unknown",
+        [b"nope: Unknown field message"],
+        id="unknown-field-only",
+    ),
+    pytest.param(
+        "multi",
+        [b"First problem\nSecond problem"],
+        id="multiple-form-errors",
+    ),
+]
+
+
+@pytest.mark.parametrize("name, expected", MODEL_VALIDATION_CASES)
+def test_model_validation_error_cases(
+    client: TestClient, name: str, expected: list[bytes]
+) -> None:
+    with session_maker() as session:
+        session.add(SyncValidation(id=9997, name="original"))
+        session.commit()
+
+    for url in ("/admin/sync-validation/create", "/admin/sync-validation/edit/9997"):
+        response = client.post(url, data={"name": name})
+
+        assert response.status_code == 400, response.content
+        for message in expected:
+            assert message in response.content, (url, message)
+
+
+def test_model_validation_error_after_model_change(client: TestClient) -> None:
+    """Raised after the commit: a programming error, and the row stays saved."""
+    with pytest.raises(ImproperlyConfigured, match="Raised after commit"):
+        client.post("/admin/sync-validation/create", data={"name": "after"})
+
+    with session_maker() as session:
+        obj = session.execute(
+            select(SyncValidation).where(SyncValidation.name == "after")
+        ).scalar_one_or_none()
+    assert obj is not None

@@ -25,8 +25,10 @@ from sqlalchemy import Column, Integer, String, create_engine, delete  # noqa: E
 from sqlalchemy.orm import declarative_base, sessionmaker  # noqa: E402
 from starlette.applications import Starlette  # noqa: E402
 from starlette.requests import Request  # noqa: E402
+from starlette.responses import HTMLResponse, Response  # noqa: E402
 
 from sqladmin import Admin, ModelView  # noqa: E402
+from sqladmin.authentication import AuthenticationBackend  # noqa: E402
 from sqladmin.filters import StaticValuesFilter  # noqa: E402
 from sqladmin.i18n import I18nConfig  # noqa: E402
 
@@ -85,17 +87,8 @@ def session_maker(tmp_path_factory: pytest.TempPathFactory) -> sessionmaker:
     return sessionmaker(bind=engine)
 
 
-@pytest.fixture(scope="session")
-def base_url(session_maker: sessionmaker) -> Iterator[str]:
-    """Serve an admin on a free port for the whole session."""
-    app = Starlette()
-    admin = Admin(
-        app,
-        session_maker=session_maker,
-        i18n_config=I18nConfig(language_switcher=["en", "de"]),
-    )
-    admin.add_view(UserAdmin)
-
+def _serve(app: Starlette) -> Iterator[str]:
+    """Serve ``app`` on a free port until the generator is closed."""
     port = _free_port()
     server = uvicorn.Server(
         uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
@@ -126,6 +119,55 @@ def base_url(session_maker: sessionmaker) -> Iterator[str]:
 
     server.should_exit = True
     thread.join(timeout=5)
+
+
+@pytest.fixture(scope="session")
+def base_url(session_maker: sessionmaker) -> Iterator[str]:
+    """Serve an admin on a free port for the whole session."""
+    app = Starlette()
+    admin = Admin(
+        app,
+        session_maker=session_maker,
+        i18n_config=I18nConfig(language_switcher=["en", "de"]),
+    )
+    admin.add_view(UserAdmin)
+    yield from _serve(app)
+
+
+class LoginBackend(AuthenticationBackend):
+    """Lets in anyone named ``admin``; the session cookie keeps them in.
+
+    A ``locked`` cookie stands for a backend that answers with its own page.
+    """
+
+    async def login(self, request: Request) -> bool:
+        form = await request.form()
+        if form["username"] != "admin":
+            return False
+        request.session["user"] = "admin"
+        return True
+
+    async def logout(self, request: Request) -> bool:
+        request.session.clear()
+        return True
+
+    async def authenticate(self, request: Request) -> bool | Response:
+        if "locked" in request.cookies:
+            return HTMLResponse("<h1>Your account is locked</h1>", status_code=403)
+        return "user" in request.session
+
+
+@pytest.fixture(scope="session")
+def login_base_url(session_maker: sessionmaker) -> Iterator[str]:
+    """Serve a second admin that needs a login."""
+    app = Starlette()
+    admin = Admin(
+        app,
+        session_maker=session_maker,
+        authentication_backend=LoginBackend(secret_key="e2e"),
+    )
+    admin.add_view(UserAdmin)
+    yield from _serve(app)
 
 
 @pytest.fixture(autouse=True)

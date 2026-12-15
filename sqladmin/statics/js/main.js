@@ -518,9 +518,47 @@ $(':input[data-role="select2-ajax"]').each(function () {
 });
 
 
+// The list's sort and page links swap its content, so these handlers listen
+// on the document to also reach what was swapped in.
+
 // Checkbox select
-$("#select-all").on('click', function () {
+$(document).on('click', '#select-all', function () {
   $('input.select-box:checkbox').prop('checked', this.checked);
+});
+
+// The list's sort and page links swap part of the page with htmx.
+function isListLink(element) {
+  return element instanceof Element && element.closest('#list-content') !== null;
+}
+
+// A failed swap would empty the list: load the link as a normal page instead,
+// so the user sees the error page.
+function loadListLinkAsPage(event) {
+  if (isListLink(event.target)) {
+    if (event.detail.ctx) {
+      event.detail.ctx.swap = 'none';
+    }
+    window.location.href = event.target.href;
+  }
+}
+document.addEventListener('htmx:response:error', loadListLinkAsPage);
+document.addEventListener('htmx:error', loadListLinkAsPage);
+
+document.addEventListener('htmx:after:swap', function () {
+  // Tabler sets up tooltips only on page load; same options as tabler.min.js.
+  document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (element) {
+    window.tabler.bootstrap.Tooltip.getOrCreateInstance(element, { delay: { show: 50, hide: 50 } });
+  });
+});
+
+// The language links outside the list keep the URL of the page load: move
+// them to the URL htmx pushed, so a switch keeps the sort and page.
+document.addEventListener('htmx:after:history:update', function () {
+  document.querySelectorAll('#topbar-end a.dropdown-item[href]').forEach(function (link) {
+    var url = new URL(window.location.href);
+    url.searchParams.set('lang', new URL(link.href).searchParams.get('lang'));
+    link.href = url.href;
+  });
 });
 
 function showModal(modalId) {
@@ -533,7 +571,7 @@ function showModal(modalId) {
 }
 
 // Bulk delete
-$("#action-delete").on('click', function () {
+$(document).on('click', '#action-delete', function () {
   var pks = [];
   $('.select-box').each(function () {
     if ($(this).is(':checked')) {
@@ -565,7 +603,7 @@ function submitCustomAction(url, method) {
   form.submit();
 }
 
-$("[id^='action-custom-']").on('click', function () {
+$(document).on('click', "[id^='action-custom-']", function () {
   var pks = [];
   $('.select-box').each(function () {
     if ($(this).is(':checked')) {

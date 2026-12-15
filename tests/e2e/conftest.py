@@ -27,6 +27,8 @@ from starlette.applications import Starlette  # noqa: E402
 from starlette.requests import Request  # noqa: E402
 
 from sqladmin import Admin, ModelView  # noqa: E402
+from sqladmin.filters import StaticValuesFilter  # noqa: E402
+from sqladmin.i18n import I18nConfig  # noqa: E402
 
 Base = declarative_base()
 
@@ -45,6 +47,12 @@ USERS = ["alice", "bob", "carol", "protected", "broken"]
 
 class UserAdmin(ModelView, model=User):
     column_list = [User.id, User.name]
+    column_sortable_list = [User.id, User.name]
+    # The default page size shows every row; 2 per page gives three pages.
+    page_size_options = [2, 10]
+    column_filters = [
+        StaticValuesFilter(User.name, [("bob", "Only bob"), ("carol", "Only carol")])
+    ]
 
     async def check_can_delete(self, request: Request, model: Any) -> bool:
         return model.name != "protected"
@@ -81,7 +89,11 @@ def session_maker(tmp_path_factory: pytest.TempPathFactory) -> sessionmaker:
 def base_url(session_maker: sessionmaker) -> Iterator[str]:
     """Serve an admin on a free port for the whole session."""
     app = Starlette()
-    admin = Admin(app, session_maker=session_maker)
+    admin = Admin(
+        app,
+        session_maker=session_maker,
+        i18n_config=I18nConfig(language_switcher=["en", "de"]),
+    )
     admin.add_view(UserAdmin)
 
     port = _free_port()

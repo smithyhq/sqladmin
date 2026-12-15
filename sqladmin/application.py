@@ -784,9 +784,18 @@ class Admin(BaseAdminView):
         if request.query_params.get("error"):
             context["error"] = request.query_params["error"]
 
-        return await self.templates.TemplateResponse(
+        # Sorting and paging swap only the page content. htmx's own Back and
+        # Forward handling replaces the whole body, so it needs the full page.
+        context["htmx_partial"] = (
+            request.headers.get("HX-Request") == "true"
+            and request.headers.get("HX-History-Restore-Request") != "true"
+        )
+        response = await self.templates.TemplateResponse(
             request, model_view.list_template, context
         )
+        # One URL gives a full or a partial page, so caches must keep both.
+        response.headers.append("Vary", "HX-Request, HX-History-Restore-Request")
+        return response
 
     @login_required
     async def details(self, request: Request) -> Response:

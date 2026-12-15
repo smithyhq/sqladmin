@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from sqlalchemy import Column, Integer, String
@@ -517,3 +518,69 @@ def test_delete_redirect_header_with_non_ascii_base_url() -> None:
         response.headers["HX-Redirect"]
         == "http://testserver/%E7%AE%A1%E7%90%86/user/list" + query
     )
+
+
+def test_list_htmx_request_gets_only_the_page_content() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine)
+
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+        column_sortable_list = [User.name]
+
+    admin.add_view(UserAdmin)
+    client = TestClient(app)
+
+    page = client.get("/admin/user/list?sortBy=name&sort=asc")
+    partial = client.get(
+        "/admin/user/list?sortBy=name&sort=asc", headers={"HX-Request": "true"}
+    )
+
+    assert page.status_code == partial.status_code == 200
+    vary = "HX-Request, HX-History-Restore-Request"
+    assert page.headers["Vary"] == partial.headers["Vary"] == vary
+    assert "<html" in page.text
+    assert "<html" not in partial.text
+    assert 'id="navbar-menu"' not in partial.text
+    assert 'id="list-content"' in partial.text
+
+
+def test_list_htmx_request_keeps_blocks_of_an_extended_template(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "custom_list.html").write_text(
+        '{% extends "sqladmin/list.html" %}'
+        "{% block model_menu_bar %}Custom menu bar{% endblock %}"
+    )
+    app = Starlette()
+    admin = Admin(app=app, engine=engine, templates_dir=str(tmp_path))
+
+    class UserAdmin(ModelView, model=User):
+        list_template = "custom_list.html"
+
+    admin.add_view(UserAdmin)
+    client = TestClient(app)
+
+    response = client.get("/admin/user/list", headers={"HX-Request": "true"})
+
+    assert response.status_code == 200
+    assert "<html" not in response.text
+    assert "Custom menu bar" in response.text
+
+
+def test_list_htmx_history_restore_gets_the_full_page() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine)
+
+    class UserAdmin(ModelView, model=User): ...
+
+    admin.add_view(UserAdmin)
+    client = TestClient(app)
+
+    response = client.get(
+        "/admin/user/list",
+        headers={"HX-Request": "true", "HX-History-Restore-Request": "true"},
+    )
+
+    assert response.status_code == 200
+    assert "<html" in response.text

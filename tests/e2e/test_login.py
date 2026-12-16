@@ -19,6 +19,10 @@ def logged_in_list(page: Page, login_base_url: str) -> Page:
     return page
 
 
+def sort_by_name(page: Page) -> None:
+    page.get_by_role("columnheader").get_by_role("link", name="Name").click()
+
+
 def expect_login_page(page: Page) -> None:
     expect(page).to_have_url(re.compile(r"/admin/login$"))
     expect(page.get_by_role("button", name="Login")).to_be_visible()
@@ -30,7 +34,7 @@ def test_sort_after_the_session_expired_opens_the_login_page(
 ) -> None:
     logged_in_list.context.clear_cookies()
 
-    logged_in_list.get_by_role("columnheader").get_by_role("link", name="Name").click()
+    sort_by_name(logged_in_list)
 
     expect_login_page(logged_in_list)
 
@@ -46,7 +50,7 @@ def test_redirect_from_outside_the_admin_opens_the_login_page(
         ),
     )
 
-    logged_in_list.get_by_role("columnheader").get_by_role("link", name="Name").click()
+    sort_by_name(logged_in_list)
 
     expect_login_page(logged_in_list)
 
@@ -59,7 +63,7 @@ def test_backend_page_after_a_sort_is_shown_as_a_page(
         [{"name": "locked", "value": "1", "url": login_base_url}]
     )
 
-    logged_in_list.get_by_role("columnheader").get_by_role("link", name="Name").click()
+    sort_by_name(logged_in_list)
 
     expect(
         logged_in_list.get_by_role("heading", name="Your account is locked")

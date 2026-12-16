@@ -549,7 +549,7 @@ document.addEventListener('htmx:before:swap', function (event) {
     loadAsPage(event.target);
     return;
   }
-  // A search typed just before the click would fire on the new, empty search
+  // A search typed while the request ran would fire on the new, empty search
   // box. A full page load dropped it too.
   clearTimeout(timeout);
   // Tooltips of the rows about to be removed.
@@ -563,15 +563,21 @@ document.addEventListener('htmx:before:swap', function (event) {
 
 // Firefox also fails a loading swap with a network error when the user leaves
 // the page, for example with an Edit link. That navigation must win.
-// (pagehide comes too late for this in Firefox.) A download, such as an
-// export, also fires beforeunload but keeps the page, so each swap starts over.
+// (pagehide comes too late for this in Firefox.) Firefox reports that error
+// at once; a download, a mailto: link or a stopped page load also fires
+// beforeunload but keeps the page, so the flag clears again after a second.
 var leavingPage = false;
 window.addEventListener('beforeunload', function () {
   leavingPage = true;
+  setTimeout(function () {
+    leavingPage = false;
+  }, 1000);
 });
 document.addEventListener('htmx:before:request', function (event) {
   if (isListLink(event.target)) {
     leavingPage = false;
+    // A sort or page click wins over a search still waiting to run.
+    clearTimeout(timeout);
   }
 });
 

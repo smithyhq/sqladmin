@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 
-from playwright.sync_api import Locator, Page, Route, expect
+from playwright.sync_api import Error, Locator, Page, Route, expect
 
 from .helpers import confirm, expect_rows, open_bulk_delete, row
 
@@ -26,7 +28,22 @@ def sort_by_name(page: Page) -> None:
 
 def set_page_size(page: Page, size: int) -> None:
     page.get_by_role("link", name=re.compile(r"^\d+ \/ Page$")).first.click()
-    page.get_by_role("link", name=f"{size} / Page", exact=True).click()
+    # The menu item, not the button that shows the current size.
+    page.get_by_role("link", name=f"{size} / Page", exact=True).last.click()
+
+
+@contextmanager
+def new_list(page: Page) -> Iterator[None]:
+    """Wait until the list shown before the block is replaced.
+
+    For clicks that show the same rows again, so the rows can't tell.
+    """
+    old_table = page.get_by_role("table").element_handle()
+    yield
+    try:
+        page.wait_for_function("table => !table.isConnected", arg=old_table)
+    except Error:
+        pass  # A full page load replaced the whole document.
 
 
 def pagination(page: Page) -> Locator:
@@ -200,6 +217,28 @@ def test_sort_without_network_after_an_export(list_page: Page) -> None:
     expect(list_page.get_by_role("table")).to_have_count(0)
 
 
+def test_sort_failing_after_an_export_during_it(list_page: Page) -> None:
+    sort_requests: list[Route] = []
+
+    def hold_the_first(route: Route) -> None:
+        if sort_requests:
+            route.abort()  # The fallback page load fails too.
+        else:
+            sort_requests.append(route)
+
+    list_page.route("**/admin/user/list?sortBy=*", hold_the_first)
+    sort_by_name(list_page)
+    wait_for_held(list_page, sort_requests, 1)
+    list_page.get_by_role("link", name="Export").click()
+    with list_page.expect_download():
+        list_page.get_by_role("link", name="CSV", exact=True).click()
+    list_page.wait_for_timeout(1500)
+
+    sort_requests[0].abort()
+
+    expect(list_page.get_by_role("table")).to_have_count(0)
+
+
 def test_last_of_two_quick_clicks_wins(list_page: Page) -> None:
     set_page_size(list_page, 2)
     expect_names(list_page, ["alice", "bob"])
@@ -210,7 +249,8 @@ def test_last_of_two_quick_clicks_wins(list_page: Page) -> None:
     pagination(list_page).get_by_role("link", name="3", exact=True).click()
     wait_for_held(list_page, held, 2)
 
-    # Page 2 answers first, then page 3.
+    # Release page 2 first: without hx-sync it would answer first, replace the
+    # list that page 3 targets, and win. With it, page 2 is already cancelled.
     for route in held:
         route.continue_()
         list_page.wait_for_timeout(300)
@@ -232,7 +272,9 @@ def test_edit_link_while_a_sort_is_loading(list_page: Page) -> None:
 
 
 def test_search_typed_just_before_a_sort_is_dropped(list_page: Page) -> None:
-    list_page.get_by_placeholder(re.compile(r"^Search")).press_sequentially("bo")
+    list_page.get_by_role("textbox", name=re.compile(r"^Search")).press_sequentially(
+        "bo"
+    )
     sort_by_name(list_page)
     expect(list_page).to_have_url(re.compile(r"sortBy=name&sort=asc"))
     expect_names(list_page, ["alice", "bob", "broken", "carol", "protected"])
@@ -249,10 +291,12 @@ def test_clicking_the_current_page_adds_no_history_entry(list_page: Page) -> Non
     expect(list_page).to_have_url(re.compile(r"page=2"))
 
     for _ in range(2):
-        # The rows don't change, so wait for the response instead.
-        with list_page.expect_response(re.compile(r"page=2")):
+        with new_list(list_page):
             pagination(list_page).get_by_role("link", name="2", exact=True).click()
-        expect_names(list_page, ["carol", "protected"])
+    # The current page size, too.
+    with new_list(list_page):
+        set_page_size(list_page, 2)
+    expect_names(list_page, ["carol", "protected"])
 
     list_page.go_back()
     expect(list_page).not_to_have_url(re.compile(r"page=2"))

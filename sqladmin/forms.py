@@ -18,10 +18,11 @@ from typing import (
 )
 
 import anyio
-from sqlalchemy import Boolean, Select, select
+from sqlalchemy import Boolean, select
 from sqlalchemy import inspect as sqlalchemy_inspect
 from sqlalchemy.orm import ColumnProperty, RelationshipProperty
 from sqlalchemy.sql.elements import Label
+from sqlalchemy.sql.expression import Select
 from wtforms import (
     DecimalField,
     Field,

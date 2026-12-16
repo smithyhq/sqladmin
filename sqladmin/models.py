@@ -1386,15 +1386,18 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
         return obj
 
+    def _lazyload_prop_sync(self, obj: Any, prop: str) -> Any:
+        with self.session_maker() as session:
+            session.add(obj)
+            return getattr(obj, prop)
+
     async def _lazyload_prop(self, obj: Any, prop: str) -> Any:
         if self.is_async:
             async with self.session_maker() as session:
                 session.add(obj)
                 return await session.run_sync(lambda sess: getattr(obj, prop))
         else:
-            with self.session_maker() as session:
-                session.add(obj)
-                return await anyio.to_thread.run_sync(lambda: getattr(obj, prop))
+            return await anyio.to_thread.run_sync(self._lazyload_prop_sync, obj, prop)
 
     async def get_list_value(
         self, obj: Any, prop: str, request: Request | None = None

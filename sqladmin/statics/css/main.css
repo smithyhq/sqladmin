@@ -58,3 +58,8 @@
 .alert-preline {
     white-space: pre-line;
 }
+
+/* A sort or page change that is still loading (htmx marks the clicked link). */
+#list-content:has(.htmx-request) {
+    opacity: .6;
+}

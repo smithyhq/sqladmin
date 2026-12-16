@@ -50,6 +50,7 @@ USERS = ["alice", "bob", "carol", "protected", "broken"]
 class UserAdmin(ModelView, model=User):
     column_list = [User.id, User.name]
     column_sortable_list = [User.id, User.name]
+    column_searchable_list = [User.name]
     # The default page size shows every row; 2 per page gives three pages.
     page_size_options = [2, 10]
     column_filters = [

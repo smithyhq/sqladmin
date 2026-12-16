@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import time
 
 from playwright.sync_api import Locator, Page, Route, expect
 
@@ -175,19 +174,86 @@ def test_sort_without_network_shows_the_browser_error(list_page: Page) -> None:
     expect(list_page.get_by_role("table")).to_have_count(0)
 
 
+def hold_requests(page: Page, url: str | re.Pattern[str]) -> list[Route]:
+    """Keep requests to ``url`` waiting until the test lets them go."""
+    held: list[Route] = []
+    page.route(url, lambda route: held.append(route))
+    return held
+
+
+def wait_for_held(page: Page, held: list[Route], count: int) -> None:
+    for _ in range(250):
+        if len(held) >= count:
+            return
+        page.wait_for_timeout(20)
+    raise AssertionError(f"expected {count} held requests, got {len(held)}")
+
+
+def test_sort_without_network_after_an_export(list_page: Page) -> None:
+    list_page.get_by_role("link", name="Export").click()
+    with list_page.expect_download():
+        list_page.get_by_role("link", name="CSV", exact=True).click()
+    list_page.route("**/admin/user/list?sortBy=*", lambda route: route.abort())
+
+    sort_by_name(list_page)
+
+    expect(list_page.get_by_role("table")).to_have_count(0)
+
+
 def test_last_of_two_quick_clicks_wins(list_page: Page) -> None:
     set_page_size(list_page, 2)
     expect_names(list_page, ["alice", "bob"])
 
-    def slow_page_2(route: Route) -> None:
-        time.sleep(0.5)
-        route.continue_()
-
-    list_page.route("**/admin/user/list?*page=2*", slow_page_2)
+    held = hold_requests(list_page, re.compile(r"page=[23]"))
     pagination(list_page).get_by_role("link", name="2", exact=True).click()
+    wait_for_held(list_page, held, 1)
     pagination(list_page).get_by_role("link", name="3", exact=True).click()
+    wait_for_held(list_page, held, 2)
 
-    expect_names(list_page, ["broken"])
-    list_page.wait_for_timeout(700)
+    # Page 2 answers first, then page 3.
+    for route in held:
+        route.continue_()
+        list_page.wait_for_timeout(300)
+
     expect_names(list_page, ["broken"])
     expect(list_page).to_have_url(re.compile(r"page=3"))
+
+
+def test_edit_link_while_a_sort_is_loading(list_page: Page) -> None:
+    held = hold_requests(list_page, "**/admin/user/list?sortBy=*")
+    sort_by_name(list_page)
+    wait_for_held(list_page, held, 1)
+
+    row(list_page, "bob").get_by_role("link", name="Edit").click()
+
+    expect(list_page).to_have_url(re.compile(r"/edit/2"))
+    list_page.wait_for_timeout(500)
+    expect(list_page).to_have_url(re.compile(r"/edit/2"))
+
+
+def test_search_typed_just_before_a_sort_is_dropped(list_page: Page) -> None:
+    list_page.get_by_placeholder(re.compile(r"^Search")).press_sequentially("bo")
+    sort_by_name(list_page)
+    expect(list_page).to_have_url(re.compile(r"sortBy=name&sort=asc"))
+    expect_names(list_page, ["alice", "bob", "broken", "carol", "protected"])
+
+    # The search would have run one second after the last key.
+    list_page.wait_for_timeout(1500)
+    expect(list_page).not_to_have_url(re.compile(r"search="))
+    expect_names(list_page, ["alice", "bob", "broken", "carol", "protected"])
+
+
+def test_clicking_the_current_page_adds_no_history_entry(list_page: Page) -> None:
+    set_page_size(list_page, 2)
+    pagination(list_page).get_by_role("link", name="next").click()
+    expect(list_page).to_have_url(re.compile(r"page=2"))
+
+    for _ in range(2):
+        # The rows don't change, so wait for the response instead.
+        with list_page.expect_response(re.compile(r"page=2")):
+            pagination(list_page).get_by_role("link", name="2", exact=True).click()
+        expect_names(list_page, ["carol", "protected"])
+
+    list_page.go_back()
+    expect(list_page).not_to_have_url(re.compile(r"page=2"))
+    expect_names(list_page, ["alice", "bob"])

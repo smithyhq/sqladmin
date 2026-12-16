@@ -549,6 +549,9 @@ document.addEventListener('htmx:before:swap', function (event) {
     loadAsPage(event.target);
     return;
   }
+  // A search typed just before the click would fire on the new, empty search
+  // box. A full page load dropped it too.
+  clearTimeout(timeout);
   // Tooltips of the rows about to be removed.
   document.querySelectorAll('#list-content [data-bs-toggle="tooltip"]').forEach(function (element) {
     var tooltip = window.tabler.bootstrap.Tooltip.getInstance(element);
@@ -558,9 +561,23 @@ document.addEventListener('htmx:before:swap', function (event) {
   });
 });
 
+// Firefox also fails a loading swap with a network error when the user leaves
+// the page, for example with an Edit link. That navigation must win.
+// (pagehide comes too late for this in Firefox.) A download, such as an
+// export, also fires beforeunload but keeps the page, so each swap starts over.
+var leavingPage = false;
+window.addEventListener('beforeunload', function () {
+  leavingPage = true;
+});
+document.addEventListener('htmx:before:request', function (event) {
+  if (isListLink(event.target)) {
+    leavingPage = false;
+  }
+});
+
 // No response at all: the network failed.
 document.addEventListener('htmx:error', function (event) {
-  if (isListLink(event.target)) {
+  if (isListLink(event.target) && !leavingPage) {
     loadAsPage(event.target);
   }
 });
@@ -570,6 +587,16 @@ document.addEventListener('htmx:after:swap', function () {
   document.querySelectorAll('#list-content [data-bs-toggle="tooltip"]').forEach(function (element) {
     window.tabler.bootstrap.Tooltip.getOrCreateInstance(element, { delay: { show: 50, hide: 50 } });
   });
+});
+
+// Like a normal link to the current URL, clicking the current page or page
+// size replaces the history entry instead of adding one.
+document.addEventListener('htmx:before:history:update', function (event) {
+  var action = event.detail.history;
+  if (isListLink(event.detail.sourceElement) &&
+      action.path === window.location.pathname + window.location.search) {
+    action.type = 'replace';
+  }
 });
 
 // The language links outside the list keep the URL of the page load: move

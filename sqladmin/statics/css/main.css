@@ -59,7 +59,8 @@
     white-space: pre-line;
 }
 
-/* A sort or page change that is still loading (htmx marks the clicked link). */
-#list-content:has(.htmx-request) {
+/* A sort or page change that is still loading (htmx marks the clicked link).
+   Only the list's own links, not other htmx elements inside the list. */
+#list-content:has([hx-boost\:inherited] .htmx-request) {
     opacity: .6;
 }

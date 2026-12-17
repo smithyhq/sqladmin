@@ -6,7 +6,7 @@ import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from playwright.sync_api import Error, Locator, Page, Route, expect
+from playwright.sync_api import Locator, Page, Route, expect
 
 from .helpers import confirm, expect_rows, open_bulk_delete, row
 
@@ -38,12 +38,10 @@ def new_list(page: Page) -> Iterator[None]:
 
     For clicks that show the same rows again, so the rows can't tell.
     """
-    old_table = page.get_by_role("table").element_handle()
+    page.get_by_role("table").evaluate("table => { window.oldTable = table; }")
     yield
-    try:
-        page.wait_for_function("table => !table.isConnected", arg=old_table)
-    except Error:
-        pass  # A full page load replaced the whole document.
+    # A full page load starts a new window, without oldTable.
+    page.wait_for_function("() => !window.oldTable?.isConnected")
 
 
 def pagination(page: Page) -> Locator:

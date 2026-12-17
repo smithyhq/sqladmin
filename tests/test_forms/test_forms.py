@@ -20,6 +20,7 @@ from sqlalchemy import (
     Text,
     Time,
     TypeDecorator,
+    event,
     func,
     select,
 )
@@ -185,6 +186,30 @@ async def test_model_form_form_args() -> None:
     )
     assert Form()._fields["name"].label.text == "User Name"
     assert Form()._fields["number"].default == 100
+
+
+@pytest.mark.parametrize("data", [[], [("1", "Only user")]])
+async def test_relationship_with_explicit_data_skips_query(
+    data: list[tuple[str, str]],
+) -> None:
+    statements: list[str] = []
+
+    def record_sql(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        statements.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record_sql)
+    try:
+        Form = await get_model_form(
+            model=Address,
+            session_maker=session_maker,
+            only=["user"],
+            form_args={"user": {"data": data, "allow_blank": False}},
+        )
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record_sql)
+
+    assert [(pk, label) for pk, label, *_ in Form().user.iter_choices()] == data
+    assert not statements
 
 
 async def test_model_form_column_default() -> None:

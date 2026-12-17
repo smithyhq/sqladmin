@@ -218,10 +218,8 @@ class ModelConverterBase:
 
         kwargs.setdefault("allow_blank", nullable)
 
-        if not loader:
-            kwargs.setdefault(
-                "data", await self._prepare_select_options(prop, session_maker)
-            )
+        if not loader and "data" not in kwargs:
+            kwargs["data"] = await self._prepare_select_options(prop, session_maker)
 
         return kwargs
 

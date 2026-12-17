@@ -20,6 +20,7 @@ from typing import (
 import anyio
 from sqlalchemy import Boolean, select
 from sqlalchemy import inspect as sqlalchemy_inspect
+from sqlalchemy.engine import Result
 from sqlalchemy.orm import ColumnProperty, RelationshipProperty
 from sqlalchemy.sql.elements import Label
 from sqlalchemy.sql.expression import Select
@@ -226,15 +227,17 @@ class ModelConverterBase:
 
         return kwargs
 
+    def _select_options(self, result: Result) -> list[tuple[str, Any]]:
+        return [
+            (str(self._get_identifier_value(obj)), str(obj))
+            for obj in result.scalars().unique().all()
+        ]
+
     def _load_select_options_sync(
         self, stmt: Select, session_maker: SESSION_MAKER
     ) -> list[tuple[str, Any]]:
         with session_maker() as session:
-            objects = session.execute(stmt)
-            return [
-                (str(self._get_identifier_value(obj)), str(obj))
-                for obj in objects.scalars().unique().all()
-            ]
+            return self._select_options(session.execute(stmt))
 
     async def _prepare_select_options(
         self,
@@ -246,11 +249,7 @@ class ModelConverterBase:
 
         if is_async_session_maker(session_maker):
             async with session_maker() as session:
-                objects = await session.execute(stmt)
-                return [
-                    (str(self._get_identifier_value(obj)), str(obj))
-                    for obj in objects.scalars().unique().all()
-                ]
+                return self._select_options(await session.execute(stmt))
         else:
             return await anyio.to_thread.run_sync(
                 self._load_select_options_sync, stmt, session_maker

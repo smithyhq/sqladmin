@@ -849,18 +849,11 @@ async def test_filter_lookups_run_sync_queries_in_thread() -> None:
 
     view = UserAdmin()
     request = Request({"type": "http"})
-    threads = []
 
-    def record_thread(*args: object) -> None:
-        threads.append(threading.get_ident())
-
-    event.listen(engine, "before_cursor_execute", record_thread)
-    try:
+    with record_connection_threads() as threads:
         lookups = await AllUniqueStringValuesFilter(User.name).lookups(
             request, User, view._run_arbitrary_query
         )
-    finally:
-        event.remove(engine, "before_cursor_execute", record_thread)
 
     assert lookups == [("__all", "All"), ("batman", "batman")]
     assert threads
@@ -895,6 +888,27 @@ async def test_form_select_options_use_sync_session_in_thread() -> None:
         form = await get_model_form(model=Address, session_maker=session_maker)
 
     assert [value for value, _ in form()["user"]._select_data] == [user_id]
+    assert threads
+    assert threading.get_ident() not in threads
+
+
+async def test_form_select_options_lazy_load_str_in_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with session_maker() as session:
+        session.add(Address(name="bat cave", user=User(name="batman")))
+        session.commit()
+
+    def address_str(address: Address) -> str:
+        return f"{address.name} of {address.user.name}"
+
+    monkeypatch.setattr(Address, "__str__", address_str)
+
+    with record_connection_threads() as threads:
+        form = await get_model_form(model=Shipment, session_maker=session_maker)
+
+    options = form()["origin_address"]._select_data
+    assert [label for _, label in options] == ["bat cave of batman"]
     assert threads
     assert threading.get_ident() not in threads
 

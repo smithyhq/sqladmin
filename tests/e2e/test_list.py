@@ -6,9 +6,14 @@ import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+import pytest
 from playwright.sync_api import Locator, Page, Route, expect
 
 from .helpers import confirm, expect_rows, open_bulk_delete, row
+
+# Firefox keeps the old page when a page load fails, on main too, so the
+# browser's error page these tests expect never shows there.
+FIREFOX_KEEPS_THE_PAGE = pytest.mark.skip_browser("firefox")
 
 
 def data_rows(page: Page) -> Locator:
@@ -180,6 +185,7 @@ def test_failed_sort_shows_the_error_page(list_page: Page) -> None:
     expect(list_page).to_have_url(re.compile(r"sortBy=name&sort=asc"))
 
 
+@FIREFOX_KEEPS_THE_PAGE
 def test_sort_without_network_shows_the_browser_error(list_page: Page) -> None:
     list_page.route("**/admin/user/list?sortBy=*", lambda route: route.abort())
 
@@ -204,6 +210,7 @@ def wait_for_held(page: Page, held: list[Route], count: int) -> None:
     raise AssertionError(f"expected {count} held requests, got {len(held)}")
 
 
+@FIREFOX_KEEPS_THE_PAGE
 def test_sort_without_network_after_an_export(list_page: Page) -> None:
     list_page.get_by_role("link", name="Export").click()
     with list_page.expect_download():
@@ -215,6 +222,7 @@ def test_sort_without_network_after_an_export(list_page: Page) -> None:
     expect(list_page.get_by_role("table")).to_have_count(0)
 
 
+@FIREFOX_KEEPS_THE_PAGE
 def test_sort_failing_after_an_export_during_it(list_page: Page) -> None:
     sort_requests: list[Route] = []
 

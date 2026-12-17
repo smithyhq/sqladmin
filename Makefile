@@ -38,6 +38,10 @@ test-e2e:
 	uv run --group e2e playwright install chromium
 	uv run --group e2e pytest tests/e2e --browser chromium $(ARGS)
 
+test-e2e-firefox:
+	uv run --group e2e playwright install firefox
+	uv run --group e2e pytest tests/e2e/test_list.py --browser firefox $(ARGS)
+
 cov:
 	uv run coverage report
 	uv run coverage xml
@@ -81,4 +85,4 @@ publish:
 	uv publish
 
 
-.PHONY: setup vendor test test-e2e cov lint-check lint-format i18n-extract i18n-init i18n-compile docs-build docs-serve build publish
+.PHONY: setup vendor test test-e2e test-e2e-firefox cov lint-check lint-format i18n-extract i18n-init i18n-compile docs-build docs-serve build publish

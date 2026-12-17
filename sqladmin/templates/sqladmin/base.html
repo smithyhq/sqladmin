@@ -5,8 +5,9 @@
   {% block head_meta %}
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  {# Admin pages do not use htmx history, so keep htmx out of Back/Forward. #}
-  <meta name="htmx-config" content='{"history": false}'>
+  {# htmx puts the list's sort and page in the URL. Back and Forward load
+     such a URL as a normal page, so the scripts that set up a page run again. #}
+  <meta name="htmx-config" content='{"history": "reload"}'>
   {% endblock %}
   {% block head_css %}
   <link rel="stylesheet" href="{{ url_for('admin:statics', path='css/tabler.min.css') }}">

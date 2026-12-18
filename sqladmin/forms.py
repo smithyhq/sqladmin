@@ -227,7 +227,7 @@ class ModelConverterBase:
 
         return kwargs
 
-    def _select_options(self, result: Result) -> list[tuple[str, Any]]:
+    def _select_options(self, result: Result) -> list[tuple[str, str]]:
         return [
             (str(self._get_identifier_value(obj)), str(obj))
             for obj in result.scalars().unique().all()
@@ -235,7 +235,7 @@ class ModelConverterBase:
 
     def _load_select_options_sync(
         self, stmt: Select, session_maker: SESSION_MAKER
-    ) -> list[tuple[str, Any]]:
+    ) -> list[tuple[str, str]]:
         with session_maker() as session:
             return self._select_options(session.execute(stmt))
 
@@ -243,13 +243,16 @@ class ModelConverterBase:
         self,
         prop: RelationshipProperty,
         session_maker: SESSION_MAKER,
-    ) -> list[tuple[str, Any]]:
+    ) -> list[tuple[str, str]]:
         target_model = prop.mapper.class_
         stmt = select(target_model)
 
         if is_async_session_maker(session_maker):
             async with session_maker() as session:
-                return self._select_options(await session.execute(stmt))
+                result = await session.execute(stmt)
+                # str(obj) may lazy-load a relationship, which needs the
+                # session's greenlet.
+                return await session.run_sync(lambda _: self._select_options(result))
         else:
             return await anyio.to_thread.run_sync(
                 self._load_select_options_sync, stmt, session_maker

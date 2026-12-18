@@ -1193,3 +1193,80 @@ async def test_column_filter_no_operation_or_value():
 async def test_get_foreign_column_name_is_deprecated() -> None:
     with pytest.warns(DeprecationWarning, match="get_attr_key_for_column"):
         assert get_foreign_column_name(User.office_id) == "id"
+
+
+@pytest.mark.skipif(
+    not HAS_UUID_SUPPORT, reason="UUID support requires SQLAlchemy 2.0+"
+)
+@pytest.mark.anyio
+async def test_foreign_key_filter_uuid_column() -> None:
+    import uuid as uuid_module
+
+    from sqlalchemy.pool import StaticPool
+
+    LocalBase = declarative_base()  # type: Any
+
+    class Organization(LocalBase):
+        __tablename__ = "fk_uuid_organizations"
+
+        id = Column(Uuid, primary_key=True, default=uuid_module.uuid4)
+        name = Column(String(50))
+
+    class Member(LocalBase):
+        __tablename__ = "fk_uuid_members"
+
+        id = Column(Integer, primary_key=True)
+        name = Column(String(50))
+        org_id = Column(Uuid, ForeignKey("fk_uuid_organizations.id"))
+
+    class MemberAdmin(ModelView, model=Member):
+        column_list = [Member.id, Member.name]
+        column_filters = [ForeignKeyFilter(Member.org_id, Organization.name)]
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    local_engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    LocalBase.metadata.create_all(local_engine)
+
+    org1_id = uuid_module.uuid4()
+    org2_id = uuid_module.uuid4()
+    with sessionmaker(bind=local_engine)() as session:
+        session.add_all(
+            [
+                Organization(id=org1_id, name="Acme"),
+                Organization(id=org2_id, name="Globex"),
+                Member(id=1, name="Alice", org_id=org1_id),
+                Member(id=2, name="Bob", org_id=org2_id),
+            ]
+        )
+        session.commit()
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=local_engine)
+    local_admin.add_view(MemberAdmin)
+
+    transport = ASGITransport(app=local_app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        res = await client.get(f"/admin/member/list?org_id={org1_id}")
+        assert res.status_code == 200
+        assert "Alice" in res.text
+        assert "Bob" not in res.text
+
+        invalid_res = await client.get("/admin/member/list?org_id=not-a-uuid")
+        assert invalid_res.status_code == 200
+        assert "Alice" in invalid_res.text
+        assert "Bob" in invalid_res.text
+
+
+@pytest.mark.anyio
+async def test_foreign_key_filter_invalid_integer_value(client: AsyncClient) -> None:
+    response = await client.get("/admin/user/list?office_id=not-an-int")
+    assert response.status_code == 200
+    assert "Admin User" in response.text
+    assert "Regular User" in response.text
+    assert "Test User" in response.text

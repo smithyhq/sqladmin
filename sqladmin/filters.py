@@ -297,8 +297,18 @@ class ForeignKeyFilter:
             value = self.default_value
 
         column_type = foreign_key_obj.type
-        if isinstance(column_type, Integer):
-            value = int(value)
+        try:
+            if isinstance(column_type, Integer):
+                value = int(value)
+            elif HAS_UUID_SUPPORT and isinstance(column_type, Uuid):
+                parsed = (
+                    value
+                    if isinstance(value, uuid.UUID)
+                    else uuid.UUID(str(value).strip())
+                )
+                value = parsed if getattr(column_type, "as_uuid", True) else str(parsed)
+        except (ValueError, TypeError):
+            return query
 
         return query.filter(foreign_key_obj == value)
 

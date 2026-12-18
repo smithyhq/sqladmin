@@ -34,7 +34,7 @@ from sqlalchemy import (
     or_,
 )
 from sqlalchemy.exc import NoInspectionAvailable
-from sqlalchemy.orm import aliased, selectinload
+from sqlalchemy.orm import aliased, selectinload, undefer
 from sqlalchemy.orm.collections import InstrumentedList, InstrumentedSet
 from sqlalchemy.orm.exc import DetachedInstanceError, UnmappedColumnError
 from sqlalchemy.sql.elements import ClauseElement
@@ -939,6 +939,11 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             self._detail_formatters
         )
 
+        self._deferred_column_names: set[str] = {
+            prop.key
+            for prop in self._mapper.column_attrs
+            if getattr(prop, "deferred", False)
+        }
         self._form_prop_names = self.get_form_columns()
         self._form_relation_names = [
             name for name in self._form_prop_names if name in self._relation_names
@@ -1271,11 +1276,20 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         stmt = self.form_edit_query(request)
         return await self._get_object_by_pk(stmt)
 
+    def _edit_form_prop_names(self) -> builtins.list[str]:
+        if self.form is None and self._form_edit_rules:
+            return self._resolve_form_rules(self._form_edit_rules)
+        return self._form_prop_names
+
     async def get_form_data_for_edit(self, obj: Any) -> dict[str, Any]:
         result = {}
         pk_value = get_object_identifier(obj)
         parent_stmt = self._stmt_by_identifier(str(pk_value))
-        for name in self._form_prop_names:
+        state = inspect(obj, raiseerr=False)
+        unloaded: frozenset[str] = (
+            frozenset(state.unloaded) if state is not None else frozenset()
+        )
+        for name in self._edit_form_prop_names():
             if name in self._ajax_relation_names:
                 relation = self._mapper.relationships[name]
                 target = relation.mapper.class_
@@ -1316,6 +1330,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
                     else:
                         result[name] = None
             else:
+                if name in unloaded:
+                    continue
                 value = getattr(obj, name, None)
                 wtf_key = WTFORMS_ATTRS.get(name, name)
                 result[wtf_key] = value
@@ -2006,6 +2022,9 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             name = relation.key
             if name not in self._ajax_relation_names:
                 stmt = stmt.options(selectinload(relation))
+        for name in self._edit_form_prop_names():
+            if name in self._deferred_column_names:
+                stmt = stmt.options(undefer(getattr(self.model, name)))
         return stmt
 
     def count_query(self, request: Request) -> Select:

@@ -1,6 +1,7 @@
 import enum
 import threading
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from typing import Any
 from uuid import UUID as PyUUID
 
@@ -36,6 +37,7 @@ from wtforms import Form, StringField
 from sqladmin import Admin, ModelView, expose
 from sqladmin.exceptions import ImproperlyConfigured, InvalidModelError
 from sqladmin.filters import AllUniqueStringValuesFilter
+from sqladmin.forms import get_model_form
 from sqladmin.helpers import (
     get_column_python_type,
     get_object_identifier,
@@ -819,6 +821,24 @@ async def test_get_model_objects_uses_list_query() -> None:
     assert len(await view.get_model_objects(request)) == 1
 
 
+@contextmanager
+def record_connection_threads() -> Iterator[set[int]]:
+    """Threads that check out, use or return a connection inside the block."""
+    threads: set[int] = set()
+
+    def record_thread(*args: object) -> None:
+        threads.add(threading.get_ident())
+
+    names = ("checkout", "before_cursor_execute", "rollback", "checkin")
+    for name in names:
+        event.listen(engine, name, record_thread)
+    try:
+        yield threads
+    finally:
+        for name in names:
+            event.remove(engine, name, record_thread)
+
+
 async def test_filter_lookups_run_sync_queries_in_thread() -> None:
     session = session_maker()
     session.add(User(name="batman"))
@@ -829,20 +849,66 @@ async def test_filter_lookups_run_sync_queries_in_thread() -> None:
 
     view = UserAdmin()
     request = Request({"type": "http"})
-    threads = []
 
-    def record_thread(*args: object) -> None:
-        threads.append(threading.get_ident())
-
-    event.listen(engine, "before_cursor_execute", record_thread)
-    try:
+    with record_connection_threads() as threads:
         lookups = await AllUniqueStringValuesFilter(User.name).lookups(
             request, User, view._run_arbitrary_query
         )
-    finally:
-        event.remove(engine, "before_cursor_execute", record_thread)
 
     assert lookups == [("__all", "All"), ("batman", "batman")]
+    assert threads
+    assert threading.get_ident() not in threads
+
+
+async def test_lazy_loaded_prop_uses_sync_session_in_thread() -> None:
+    with session_maker() as session:
+        session.add(User(name="batman", addresses=[Address(name="bat cave")]))
+        session.commit()
+        user = session.scalars(select(User)).one()
+
+    class UserAdmin(ModelView, model=User):
+        session_maker = session_maker
+
+    with record_connection_threads() as threads:
+        addresses = await UserAdmin().get_prop_value(user, "addresses")
+
+    assert [address.name for address in addresses] == ["bat cave"]
+    assert threads
+    assert threading.get_ident() not in threads
+
+
+async def test_form_select_options_use_sync_session_in_thread() -> None:
+    with session_maker() as session:
+        user = User(name="batman")
+        session.add(user)
+        session.commit()
+        user_id = str(user.id)
+
+    with record_connection_threads() as threads:
+        form = await get_model_form(model=Address, session_maker=session_maker)
+
+    assert [value for value, _ in form()["user"]._select_data] == [user_id]
+    assert threads
+    assert threading.get_ident() not in threads
+
+
+async def test_form_select_options_lazy_load_str_in_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with session_maker() as session:
+        session.add(Address(name="bat cave", user=User(name="batman")))
+        session.commit()
+
+    def address_str(address: Address) -> str:
+        return f"{address.name} of {address.user.name}"
+
+    monkeypatch.setattr(Address, "__str__", address_str)
+
+    with record_connection_threads() as threads:
+        form = await get_model_form(model=Shipment, session_maker=session_maker)
+
+    options = form()["origin_address"]._select_data
+    assert [label for _, label in options] == ["bat cave of batman"]
     assert threads
     assert threading.get_ident() not in threads
 

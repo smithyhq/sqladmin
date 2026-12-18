@@ -522,3 +522,23 @@ async def test_edit_does_not_shift_timezone_aware_datetime() -> None:
         assert event.name == "after"
         for column in columns:
             assert getattr(event, column) == before[column], column
+
+
+async def test_form_select_options_lazy_load_str_async(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with session_maker() as session:
+        session.add(
+            Address(user=User(name="batman", email="b@example.com", verified=True))
+        )
+        await session.commit()
+
+    def address_str(address: Address) -> str:
+        return f"address of {address.user.name}"
+
+    monkeypatch.setattr(Address, "__str__", address_str)
+
+    form = await get_model_form(model=User, session_maker=session_maker)
+
+    options = form()["addresses"]._select_data
+    assert [label for _, label in options] == ["address of batman"]

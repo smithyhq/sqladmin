@@ -20,8 +20,10 @@ from typing import (
 import anyio
 from sqlalchemy import Boolean, select
 from sqlalchemy import inspect as sqlalchemy_inspect
+from sqlalchemy.engine import Result
 from sqlalchemy.orm import ColumnProperty, RelationshipProperty
 from sqlalchemy.sql.elements import Label
+from sqlalchemy.sql.expression import Select
 from wtforms import (
     DecimalField,
     Field,
@@ -225,28 +227,36 @@ class ModelConverterBase:
 
         return kwargs
 
+    def _select_options(self, result: Result) -> list[tuple[str, str]]:
+        return [
+            (str(self._get_identifier_value(obj)), str(obj))
+            for obj in result.scalars().unique().all()
+        ]
+
+    def _load_select_options_sync(
+        self, stmt: Select, session_maker: SESSION_MAKER
+    ) -> list[tuple[str, str]]:
+        with session_maker() as session:
+            return self._select_options(session.execute(stmt))
+
     async def _prepare_select_options(
         self,
         prop: RelationshipProperty,
         session_maker: SESSION_MAKER,
-    ) -> list[tuple[str, Any]]:
+    ) -> list[tuple[str, str]]:
         target_model = prop.mapper.class_
         stmt = select(target_model)
 
         if is_async_session_maker(session_maker):
             async with session_maker() as session:
-                objects = await session.execute(stmt)
-                return [
-                    (str(self._get_identifier_value(obj)), str(obj))
-                    for obj in objects.scalars().unique().all()
-                ]
+                result = await session.execute(stmt)
+                # str(obj) may lazy-load a relationship, which needs the
+                # session's greenlet.
+                return await session.run_sync(lambda _: self._select_options(result))
         else:
-            with session_maker() as session:
-                objects = await anyio.to_thread.run_sync(session.execute, stmt)
-                return [
-                    (str(self._get_identifier_value(obj)), str(obj))
-                    for obj in objects.scalars().unique().all()
-                ]
+            return await anyio.to_thread.run_sync(
+                self._load_select_options_sync, stmt, session_maker
+            )
 
     def get_converter(self, prop: MODEL_PROPERTY) -> ConverterCallable:
         if isinstance(prop, RelationshipProperty):

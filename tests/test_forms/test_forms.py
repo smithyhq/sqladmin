@@ -41,6 +41,8 @@ from sqladmin import ModelView
 from sqladmin.ajax import create_ajax_loader
 from sqladmin.fields import (
     DateTimeField,
+    QuerySelectField,
+    QuerySelectMultipleField,
     Select2TagsField,
     SelectField,
     TimezoneAwareDateTimeField,
@@ -188,8 +190,18 @@ async def test_model_form_form_args() -> None:
     assert Form()._fields["number"].default == 100
 
 
-@pytest.mark.parametrize("data", [[], [("1", "Only user")]])
+@pytest.mark.parametrize(
+    "model, field_name, field_type",
+    [
+        (Address, "user", QuerySelectField),
+        (User, "addresses", QuerySelectMultipleField),
+    ],
+)
+@pytest.mark.parametrize("data", [[], [("1", "Custom choice")]])
 async def test_relationship_with_explicit_data_skips_query(
+    model: type,
+    field_name: str,
+    field_type: type[Field],
     data: list[tuple[str, str]],
 ) -> None:
     statements: list[str] = []
@@ -200,15 +212,17 @@ async def test_relationship_with_explicit_data_skips_query(
     event.listen(engine.sync_engine, "before_cursor_execute", record_sql)
     try:
         Form = await get_model_form(
-            model=Address,
+            model=model,
             session_maker=session_maker,
-            only=["user"],
-            form_args={"user": {"data": data, "allow_blank": False}},
+            only=[field_name],
+            form_args={field_name: {"data": data, "allow_blank": False}},
         )
     finally:
         event.remove(engine.sync_engine, "before_cursor_execute", record_sql)
 
-    assert [(pk, label) for pk, label, *_ in Form().user.iter_choices()] == data
+    field = Form()[field_name]
+    assert isinstance(field, field_type)
+    assert [(pk, label) for pk, label, *_ in field.iter_choices()] == data
     assert not statements
 
 

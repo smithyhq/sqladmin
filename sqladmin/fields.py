@@ -221,6 +221,42 @@ class JSONField(fields.TextAreaField):
                 raise ValueError(self.gettext("Invalid JSON")) from exc
 
 
+class VectorField(fields.TextAreaField):
+    """Text area for pgvector vectors, shown as a bracketed list of numbers.
+
+    The value is rendered as ``[1.0, 2.0]`` and parsed back into a list of
+    floats, which pgvector accepts when the form data is assigned to the
+    column.
+    """
+
+    def _value(self) -> str:
+        if self.raw_data:
+            return self.raw_data[0]
+
+        if self.data is None:
+            return ""
+
+        return "[" + ", ".join(str(float(item)) for item in self.data) + "]"
+
+    def process_formdata(self, valuelist: list[str]) -> None:
+        if not valuelist:
+            return
+
+        value = valuelist[0].strip()
+        if not value:
+            self.data = None
+            return
+
+        try:
+            self.data = [  # type: ignore[assignment]
+                float(part) for part in value.strip("[]").split(",") if part.strip()
+            ]
+        except ValueError as exc:
+            raise ValueError(
+                self.gettext("Enter the vector as a list of numbers, e.g. [1.0, 2.0]")
+            ) from exc
+
+
 class QuerySelectField(fields.SelectFieldBase):
     widget = widgets.Select()
 

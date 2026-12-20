@@ -24,7 +24,9 @@ from sqladmin.fields import (
     TextAreaField,
     TimezoneAwareDateTimeField,
     UuidField,
+    VectorField,
 )
+from sqladmin.forms import ModelConverter
 from tests.common import DummyData
 from tests.common import sync_engine as engine
 
@@ -476,3 +478,69 @@ def test_multiple_select_validates_unknown_choices_on_first_pass(values, valid):
     form = F(DummyData(select=values))
     assert form.validate() is valid
     assert form.errors == ({} if valid else {"select": ["Not a valid choice"]})
+
+
+class VectorForm(Form):
+    vector = VectorField()
+
+
+def test_vector_field_renders_a_bracketed_list() -> None:
+    form = VectorForm()
+    form.vector.process_data([1, 2.5])
+
+    assert form.vector._value() == "[1.0, 2.5]"
+
+
+def test_vector_field_renders_empty_for_none() -> None:
+    form = VectorForm()
+    form.vector.process_data(None)
+
+    assert form.vector._value() == ""
+
+
+def test_vector_field_parses_a_bracketed_list() -> None:
+    form = VectorForm(DummyData(vector=["[1, 2.5]"]))
+
+    assert form.vector.data == [1.0, 2.5]
+
+
+def test_vector_field_parses_an_empty_value_as_none() -> None:
+    form = VectorForm(DummyData(vector=["  "]))
+
+    assert form.vector.data is None
+
+
+def test_vector_field_rejects_invalid_values() -> None:
+    form = VectorForm(DummyData(vector=["not a vector"]))
+
+    assert form.validate() is False
+    assert form.errors == {
+        "vector": ["Enter the vector as a list of numbers, e.g. [1.0, 2.0]"]
+    }
+
+
+def test_vector_column_uses_the_vector_field() -> None:
+    from sqlalchemy import types
+
+    # Same module and name as pgvector's VECTOR, without depending on it.
+    FakeVector = type(
+        "VECTOR",
+        (types.TypeDecorator,),
+        {
+            "__module__": "pgvector.sqlalchemy.vector",
+            "impl": types.String,
+            "cache_ok": True,
+        },
+    )
+
+    class Embedding(Base):
+        __tablename__ = "embeddings_field"
+
+        id = Column(Integer, primary_key=True)
+        embedding = Column(FakeVector())
+
+    converter = ModelConverter()
+    prop = Embedding.__mapper__.attrs["embedding"]
+    field = converter.get_converter(prop)(model=Embedding, prop=prop, kwargs={})
+
+    assert issubclass(field.field_class, VectorField)

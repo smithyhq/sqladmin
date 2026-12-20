@@ -54,6 +54,28 @@ def make_client(tmp_path) -> Generator[_ClientFixtureType, None, None]:
 
 
 ######################################################
+###################### ADMIN #########################
+######################################################
+def test_custom_css_is_rendered_after_default_stylesheets() -> None:
+    app = Starlette()
+    admin = Admin(
+        app,
+        engine,
+        custom_css=":root{--tblr-primary:#7c3aed;}",
+    )
+    admin.add_view(UserAdmin)
+    client = TestClient(app)
+
+    response = client.get("/admin/")
+
+    assert response.status_code == 200
+    assert ":root{--tblr-primary:#7c3aed;}" in response.text
+    assert response.text.index(":root{--tblr-primary:#7c3aed;}") > response.text.index(
+        "tabler.min.css"
+    )
+
+
+######################################################
 ################## BASE.HTML BLOCKS ##################
 ######################################################
 def test_head_meta_block_can_be_overridden(make_client: _ClientFixtureType) -> None:
@@ -124,6 +146,30 @@ def test_head_css_block_can_replace_stylesheets(
     assert response.status_code == 200
     assert "/static/my-only.css" in response.text
     assert "tabler.min.css" not in response.text
+
+
+def test_head_css_block_can_be_overridden_in_layout(
+    make_client: _ClientFixtureType,
+) -> None:
+    client = make_client(
+        "layout.html",
+        """
+        {% extends "sqladmin_original/layout.html" %}
+        {% block head_css %}
+        {{ super() }}
+        <style>:root{--tblr-primary:#7c3aed;}</style>
+        {% endblock %}
+    """,
+    )
+    response = client.get("/admin/")
+    assert response.status_code == 200
+    assert "--tblr-primary:#7c3aed" in response.text
+    assert "tabler.min.css" in response.text
+    # The custom theme is served after the default stylesheets, so it
+    # wins over them at equal specificity.
+    assert response.text.index("--tblr-primary:#7c3aed") > response.text.index(
+        "tabler.min.css"
+    )
 
 
 def test_head_tail_block_injects_before_end_of_head(

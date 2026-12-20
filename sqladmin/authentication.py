@@ -17,8 +17,33 @@ class AuthenticationBackend:
     `login`, `logout` and `authenticate`.
     """
 
-    def __init__(self, secret_key: str, **session_kwargs: Any) -> None:
+    def __init__(
+        self,
+        secret_key: str | None = None,
+        *,
+        session_middleware: Middleware | None = None,
+        **session_kwargs: Any,
+    ) -> None:
+        """Configure the session used by the admin.
+
+        Args:
+            secret_key: Key used to sign the session cookie. Ignored when
+                `session_middleware` is given.
+            session_middleware: An existing `SessionMiddleware` to reuse, for
+                example one the application adds to the main app. Share it so
+                the application and the admin read the same session.
+            session_kwargs: Extra keyword arguments for `SessionMiddleware`.
+        """
         from starlette.middleware.sessions import SessionMiddleware
+
+        if session_middleware is not None:
+            self.middlewares = [session_middleware]
+            return
+
+        if secret_key is None:
+            raise TypeError(
+                "AuthenticationBackend requires a secret_key or a session_middleware"
+            )
 
         self.middlewares = [
             Middleware(SessionMiddleware, secret_key=secret_key, **session_kwargs),

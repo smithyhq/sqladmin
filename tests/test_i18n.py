@@ -1,10 +1,13 @@
 import datetime
 import importlib
+import pathlib
 import sys
 from collections.abc import Generator
 from unittest import mock
 
 import pytest
+from babel.messages.catalog import Catalog
+from babel.messages.mofile import write_mo
 from sqlalchemy import Column, Integer, String, select
 from sqlalchemy.orm import declarative_base, sessionmaker
 from starlette.applications import Starlette
@@ -519,3 +522,69 @@ def test_fallback_without_babel() -> None:
         # Always restore the real, babel-backed module for the rest of the
         # suite, even if an assertion above fails.
         importlib.reload(i18n_module)
+
+
+######################################################
+############### APPLICATION CATALOGS #################
+######################################################
+class LazyLabelUserAdmin(ModelView, model=User):
+    column_list = [User.id, User.name]
+    column_labels = {User.name: lazy_gettext("Name")}
+
+
+@pytest.fixture
+def app_catalog(tmp_path: pathlib.Path) -> Generator[pathlib.Path, None, None]:
+    """Write an application catalog and restore the merged catalogs after."""
+    saved = {
+        locale: catalog._catalog.copy()  # type: ignore[attr-defined]
+        for locale, catalog in translations.items()
+    }
+
+    catalog = Catalog(locale="fr", domain="messages")
+    catalog.add("Logout", "Déconnexion (app)")
+    catalog.add("Name", "Nom")
+
+    mo_dir = tmp_path / "fr" / "LC_MESSAGES"
+    mo_dir.mkdir(parents=True)
+    with (mo_dir / "messages.mo").open("wb") as file:
+        write_mo(file, catalog)
+
+    yield tmp_path
+
+    for locale, messages in saved.items():
+        translations[locale]._catalog = messages  # type: ignore[attr-defined]
+
+
+def test_application_catalog_is_merged(app_catalog: pathlib.Path) -> None:
+    app = Starlette()
+    Admin(
+        app=app,
+        engine=engine,
+        i18n_config=I18nConfig(translation_dirs=[app_catalog]),
+    )
+
+    set_locale("fr")
+
+    # The application translation wins over the shipped one.
+    assert gettext("Logout") == "Déconnexion (app)"
+    # Messages only in the application catalog are found too.
+    assert gettext("Name") == "Nom"
+
+
+def test_lazy_column_labels_are_translated(app_catalog: pathlib.Path) -> None:
+    app = Starlette()
+    admin = Admin(
+        app=app,
+        engine=engine,
+        i18n_config=I18nConfig(
+            language_switcher=["en", "fr"],
+            translation_dirs=[app_catalog],
+        ),
+    )
+    admin.add_view(LazyLabelUserAdmin)
+
+    with TestClient(app) as client:
+        response = client.get("/admin/user/list?lang=fr")
+
+    assert response.status_code == 200
+    assert "Nom" in response.text

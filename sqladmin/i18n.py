@@ -4,7 +4,7 @@ import datetime
 import pathlib
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from starlette.datastructures import MutableHeaders
 from starlette.requests import HTTPConnection
@@ -178,6 +178,38 @@ try:
             gettext, message, enable_cache=False
         )
 
+    def configure_translations(config: I18nConfig) -> None:
+        """Merge the application's catalogs into the ones shipped with sqladmin.
+
+        The catalogs listed in `I18nConfig.translation_dirs` are loaded for the
+        configured `I18nConfig.domain` in every supported locale and merged
+        over sqladmin's own catalog, so a single `gettext` call finds both. The
+        application's translation wins when a message is in both catalogs.
+
+        Called by `Admin` when an `I18nConfig` is provided; it is a no-op
+        without the optional ``babel`` dependency.
+
+        Args:
+            config: The active i18n configuration.
+        """
+        if not config.translation_dirs:
+            return
+
+        for locale, catalog in translations.items():
+            # The shipped catalogs are Babel Translations, which can merge.
+            mergeable = cast("Translations", catalog)
+            for directory in config.translation_dirs:
+                mergeable.merge(
+                    cast(
+                        "Translations",
+                        Translations.load(
+                            dirname=str(directory),
+                            locales=[locale],
+                            domain=config.domain,
+                        ),
+                    )
+                )
+
     def format_datetime(
         value: datetime.datetime,
         format: str | None = None,
@@ -270,6 +302,9 @@ except ImportError:
     def lazy_gettext(message: str) -> str:
         return gettext(message)
 
+    def configure_translations(config: I18nConfig) -> None:
+        pass
+
     def format_datetime(
         value: datetime.datetime,
         format: str | None = None,
@@ -308,6 +343,13 @@ class I18nConfig:
             Set to `None` to disable header detection.
         language_switcher: Locale codes offered in the navigation switcher. When
             `None` (the default) no switcher is shown.
+        translation_dirs: Directories holding the application's own compiled
+            catalogs, in Babel's layout (``<dir>/<locale>/LC_MESSAGES/<domain>.mo``).
+            They are merged over sqladmin's catalog, so the same `gettext` call
+            finds both. When `None` (the default) only sqladmin's catalog is
+            used.
+        domain: Message domain of the application's catalogs. Defaults to
+            ``"messages"``, the domain Babel uses by default.
 
     Example:
         ```python
@@ -329,6 +371,8 @@ class I18nConfig:
     language_cookie_name: str | None = "language"
     language_header_name: str | None = "Accept-Language"
     language_switcher: list[str] | None = None
+    translation_dirs: list[str | pathlib.Path] | None = None
+    domain: str = "messages"
 
 
 def _negotiate_from_header(header: str, available: list[str]) -> str | None:

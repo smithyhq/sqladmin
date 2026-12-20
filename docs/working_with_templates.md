@@ -138,7 +138,32 @@ If your customizations are so extensive that using blocks isn't sufficient, you 
 
 ## Changing the color theme
 
-SQLAdmin does not have a theme or color setting on `Admin`. The interface is styled by the Tabler CSS loaded in the `head_css` block of `sqladmin/base.html`, and its main colors are defined as CSS variables (such as `--tblr-primary`) in `tabler.min.css`. To change the colors, override `layout.html` and add your own CSS after the default stylesheets:
+The interface is styled by the Tabler CSS loaded in the `head_css` block of `sqladmin/base.html`, and its main colors are defined as CSS variables (such as `--tblr-primary`) in `tabler.min.css`. Pass `custom_css` to `Admin` to override them; it is added to every page after the default stylesheets:
+
+!!! example
+
+    ```python title="admin.py"
+    from sqladmin import Admin
+
+    admin = Admin(
+        app,
+        engine,
+        custom_css="""
+        :root {
+          --tblr-primary: #7c3aed;
+          --tblr-primary-rgb: 124, 58, 237;
+        }
+        """,
+    )
+    ```
+
+Notes:
+
+- Update `--tblr-primary-rgb` together with `--tblr-primary`: Tabler also uses the `R, G, B` triplet for translucent variants, such as the focus ring color `rgba(var(--tblr-primary-rgb), 0.25)`.
+- The same pattern works for the semantic colors, for example `--tblr-success`, `--tblr-info`, `--tblr-warning` and `--tblr-danger` (each with its `-rgb` triplet).
+- `custom_css` accepts any CSS, so a full theme (fonts, spacing, component styles) can be passed the same way.
+
+For a theme that lives in its own stylesheet, override `layout.html` instead and link it after the defaults:
 
 !!! example
 
@@ -147,31 +172,13 @@ SQLAdmin does not have a theme or color setting on `Admin`. The interface is sty
 
     {% block head_css %}
     {{ super() }}
-    <style>
-    :root {
-      --tblr-primary: #7c3aed;
-      --tblr-primary-rgb: 124, 58, 237;
-    }
-    </style>
+    <link rel="stylesheet" href="/static/admin-theme.css">
     {% endblock %}
     ```
 
 With a custom `templates_dir` on `Admin`, place the file at `<templates_dir>/sqladmin/layout.html` instead.
 
-Notes:
-
-- Keep `{{ super() }}` so the default stylesheets (Tabler, icons, and SQLAdmin's `main.css`) are still loaded. Your `<style>` block comes after them, so it wins over the defaults at equal specificity.
-- Update `--tblr-primary-rgb` together with `--tblr-primary`: Tabler also uses the `R, G, B` triplet for translucent variants, such as the focus ring color `rgba(var(--tblr-primary-rgb), 0.25)`.
-- The same pattern works for the semantic colors, for example `--tblr-success`, `--tblr-info`, `--tblr-warning` and `--tblr-danger` (each with its `-rgb` triplet).
-- Because the override is on `layout.html`, which every built-in page extends, the new colors apply to all admin pages. Prefer extending with `{{ super() }}` over copying the template, so your theme keeps working when SQLAdmin's templates change in an upgrade.
-- For a larger theme, serve a stylesheet from your own application (for example with Starlette's `StaticFiles`) and link it after `{{ super() }}` instead of using an inline `<style>` block:
-
-    ```html
-    {% block head_css %}
-    {{ super() }}
-    <link rel="stylesheet" href="/static/admin-theme.css">
-    {% endblock %}
-    ```
+Keep `{{ super() }}` so the default stylesheets (Tabler, icons, and SQLAdmin's `main.css`) are still loaded, and prefer extending over copying the template so your theme keeps working when SQLAdmin's templates change in an upgrade.
 
 ## JavaScript and htmx
 

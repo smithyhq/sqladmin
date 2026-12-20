@@ -15,6 +15,9 @@
   <link rel="stylesheet" href="{{ url_for('admin:statics', path='css/select2.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('admin:statics', path='css/flatpickr.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('admin:statics', path='css/main.css') }}">
+  {% if admin.custom_css %}
+  <style>{{ admin.custom_css | safe }}</style>
+  {% endif %}
   {% endblock %}
   {% if admin.favicon_url %}
   <link rel="icon" href="{{ admin.favicon_url }}">

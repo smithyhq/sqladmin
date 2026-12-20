@@ -54,6 +54,28 @@ def make_client(tmp_path) -> Generator[_ClientFixtureType, None, None]:
 
 
 ######################################################
+###################### ADMIN #########################
+######################################################
+def test_custom_css_is_rendered_after_default_stylesheets() -> None:
+    app = Starlette()
+    admin = Admin(
+        app,
+        engine,
+        custom_css=":root{--tblr-primary:#7c3aed;}",
+    )
+    admin.add_view(UserAdmin)
+    client = TestClient(app)
+
+    response = client.get("/admin/")
+
+    assert response.status_code == 200
+    assert ":root{--tblr-primary:#7c3aed;}" in response.text
+    assert response.text.index(":root{--tblr-primary:#7c3aed;}") > response.text.index(
+        "tabler.min.css"
+    )
+
+
+######################################################
 ################## BASE.HTML BLOCKS ##################
 ######################################################
 def test_head_meta_block_can_be_overridden(make_client: _ClientFixtureType) -> None:

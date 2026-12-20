@@ -182,6 +182,7 @@ class BaseAdmin:
         authorization_backend: AuthorizationBackend | None = None,
         i18n_config: I18nConfig | None = None,
         audit_backend: AuditBackend | None = None,
+        custom_css: str | None = None,
     ) -> None:
         self.app = app
         self.audit_backend = audit_backend or NullAuditBackend()
@@ -196,6 +197,7 @@ class BaseAdmin:
         self.logo_width = logo_width
         self.logo_height = logo_height
         self.favicon_url = favicon_url
+        self.custom_css = custom_css
         self.i18n_config = i18n_config
         if i18n_config is not None and not BABEL_INSTALLED:
             warnings.warn(
@@ -628,6 +630,7 @@ class Admin(BaseAdminView):
         static_files_kwargs: dict[str, Any] | None = None,
         i18n_config: I18nConfig | None = None,
         audit_backend: AuditBackend | None = None,
+        custom_css: str | None = None,
     ) -> None:
         """
         Args:
@@ -649,6 +652,8 @@ class Admin(BaseAdminView):
             i18n_config: Internationalization configuration. When provided, the
                 interface is translated per request and, if
                 ``language_switcher`` is set, a language switcher is shown.
+            custom_css: CSS added to every admin page after the default
+                stylesheets, for theming (see Working with Templates).
         """
 
         super().__init__(
@@ -667,6 +672,7 @@ class Admin(BaseAdminView):
             authorization_backend=authorization_backend,
             i18n_config=i18n_config,
             audit_backend=audit_backend,
+            custom_css=custom_css,
         )
 
         static_files_kwargs = {**(static_files_kwargs or {}), "packages": ["sqladmin"]}

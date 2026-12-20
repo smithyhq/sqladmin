@@ -52,6 +52,63 @@ document.addEventListener('htmx:error', function (event) {
   alert(event.detail.error ? message + ': ' + event.detail.error : message);
 });
 
+// Prevent duplicate requests from repeated clicks: an element marked with
+// `data-once` is locked on the first click and later clicks are ignored. A
+// regular form submission navigates away, so the lock is only released when
+// the browser cancels it (invalid fields); htmx requests release it when the
+// request finishes, so a failed request does not leave the button dead.
+function lockOnce(element) {
+  element.setAttribute('data-once-locked', '');
+  element.setAttribute('aria-disabled', 'true');
+}
+
+function unlockOnce(element) {
+  element.removeAttribute('data-once-locked');
+  element.removeAttribute('aria-disabled');
+}
+
+document.addEventListener('click', function (event) {
+  var element = event.target.closest('[data-once]');
+  if (!element || event.button !== 0) {
+    return;
+  }
+
+  if (element.hasAttribute('data-once-locked')) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    event.stopPropagation();
+    return;
+  }
+
+  lockOnce(element);
+
+  var form = element.form || element.closest('form');
+  if (form) {
+    form.addEventListener('invalid', function () {
+      unlockOnce(element);
+    }, { capture: true, once: true });
+  }
+});
+
+// htmx dispatches its events on the element that started the request (the
+// button itself, or the form for form submissions), so look up the locked
+// element from there.
+document.addEventListener('htmx:afterRequest', function (event) {
+  if (!(event.target instanceof Element)) {
+    return;
+  }
+
+  var locked = event.target.closest('[data-once-locked]');
+  if (locked) {
+    unlockOnce(locked);
+  }
+});
+
+// A page restored from the back/forward cache can keep a stale lock.
+window.addEventListener('pageshow', function () {
+  document.querySelectorAll('[data-once-locked]').forEach(unlockOnce);
+});
+
 // Handle import modal
 $(document).on('shown.bs.modal', '#modal-import', function (event) {
   const trigger = $(event.relatedTarget);

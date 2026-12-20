@@ -155,13 +155,16 @@ from typing import Union
 from authlib.integrations.starlette_client import OAuth
 from sqladmin.authentication import AuthenticationBackend
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 from starlette.responses import RedirectResponse
 
 
-app = Starlette()
-app.add_middleware(SessionMiddleware, secret_key="test")
+# One session middleware, shared by the application and the admin, so both
+# read and write the same session.
+session = Middleware(SessionMiddleware, secret_key="test")
+app = Starlette(middleware=[session])
 
 oauth = OAuth()
 oauth.register(
@@ -194,7 +197,11 @@ class AdminAuth(AuthenticationBackend):
         return True
 
 
-admin = Admin(app=app, engine=engine, authentication_backend=AdminAuth("test"))
+admin = Admin(
+    app=app,
+    engine=engine,
+    authentication_backend=AdminAuth(session_middleware=session),
+)
 
 
 async def login_google(request: Request) -> Response:
@@ -206,6 +213,23 @@ async def login_google(request: Request) -> Response:
 
 
 admin.app.router.add_route("/auth/google", login_google)
+```
+
+## Sharing the session with your application
+
+`AuthenticationBackend` adds its own `SessionMiddleware`, built from
+`secret_key`. If your application needs the same session (for example to read
+the logged user outside the admin), pass the middleware instance instead of a
+secret key, so there is only one session configuration:
+
+```python
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.sessions import SessionMiddleware
+
+session = Middleware(SessionMiddleware, secret_key="...")
+app = Starlette(middleware=[session])
+authentication_backend = AdminAuth(session_middleware=session)
 ```
 
 ## Permissions

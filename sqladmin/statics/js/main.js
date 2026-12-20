@@ -490,6 +490,7 @@ $(':input[data-role="select2-ajax"]').each(function () {
   var select2AjaxOptions = {
     minimumInputLength: 1,
     placeholder: placeholderText,
+    dir: document.documentElement.dir || 'ltr',
     ajax: {
       url: $select.data("url"),
       dataType: 'json',
@@ -584,6 +585,7 @@ $(':input[data-role="select2-tags"]').each(function () {
   $(this).select2({
     tags: true,
     multiple: true,
+    dir: document.documentElement.dir || 'ltr',
   });
 
   existing_data = $(this).data("json") || [];

@@ -36,6 +36,50 @@ language switcher in the navigation:
 - `language_cookie_name`: cookie that persists the visitor's choice (`"language"` by default; set to `None` to disable).
 - `language_header_name`: request header inspected for a preferred locale (`"Accept-Language"` by default; set to `None` to disable).
 - `language_switcher`: locale codes shown in the switcher. `None` hides it.
+- `translation_dirs`: directories holding your application's own compiled catalogs. `None` uses only the catalogs shipped with sqladmin.
+- `domain`: message domain of your catalogs (`"messages"` by default).
+
+## Using your application's catalogs
+
+View names and column labels are your strings, so they need your catalogs.
+Compile them into Babel's layout (`<dir>/<locale>/LC_MESSAGES/<domain>.mo`) and
+point `I18nConfig` at them:
+
+!!! example
+
+    ```python title="admin.py"
+    from sqladmin import Admin
+    from sqladmin.i18n import I18nConfig
+
+    admin = Admin(
+        app,
+        engine,
+        i18n_config=I18nConfig(
+            language_switcher=["en", "fr"],
+            translation_dirs=["locale"],
+            domain="messages",
+        ),
+    )
+    ```
+
+They are merged over sqladmin's own catalog for each locale, so a single
+`gettext` call finds both, and your translation wins when a message is in both.
+
+Because the views are built once at startup, translate labels lazily with
+`lazy_gettext`:
+
+!!! example
+
+    ```python title="admin.py"
+    from sqladmin import ModelView
+    from sqladmin.i18n import lazy_gettext as _
+
+
+    class UserAdmin(ModelView, model=User):
+        name = _("User")
+        name_plural = _("Users")
+        column_labels = {User.email: _("Email")}
+    ```
 
 ## How the active locale is resolved
 

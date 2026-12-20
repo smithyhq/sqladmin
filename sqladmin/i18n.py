@@ -200,10 +200,13 @@ try:
             mergeable = cast("Translations", catalog)
             for directory in config.translation_dirs:
                 mergeable.merge(
-                    Translations.load(
-                        dirname=str(directory),
-                        locales=[locale],
-                        domain=config.domain,
+                    cast(
+                        "Translations",
+                        Translations.load(
+                            dirname=str(directory),
+                            locales=[locale],
+                            domain=config.domain,
+                        ),
                     )
                 )
 

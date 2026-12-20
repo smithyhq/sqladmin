@@ -13,6 +13,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 __all__ = [
     "BABEL_INSTALLED",
     "DEFAULT_LOCALE",
+    "RTL_LANGUAGES",
     "SUPPORTED_LOCALES",
     "I18nConfig",
     "LocaleMiddleware",
@@ -22,6 +23,7 @@ __all__ = [
     "get_locale",
     "set_locale",
     "get_locale_display_name",
+    "get_text_direction",
     "format_datetime",
     "format_date",
     "format_time",
@@ -36,16 +38,58 @@ LOCALE_QUERY_PARAM = "lang"
 LANGUAGE_COOKIE_MAX_AGE = 365 * 24 * 60 * 60
 """Lifetime in seconds of the persisted language cookie (one year)."""
 
-SUPPORTED_LOCALES = [
-    "en",  # English
-    "de",  # German
-    "az",  # Azerbaijani
-    "ru",  # Russian
-    "tr",  # Turkish
-    "ja",  # Japanese
-    "fr",  # French
-]
-"""Locale codes for which a compiled catalog ships with the package."""
+_TRANSLATIONS_DIR = pathlib.Path(__file__).parent.joinpath("translations")
+
+SUPPORTED_LOCALES = sorted(
+    path.parent.parent.name for path in _TRANSLATIONS_DIR.glob("*/LC_MESSAGES/admin.mo")
+)
+"""Locale codes for which a compiled catalog ships with the package.
+
+Discovered from the compiled catalogs, so adding a language only requires
+compiling its `.mo` file.
+"""
+
+if DEFAULT_LOCALE not in SUPPORTED_LOCALES:
+    SUPPORTED_LOCALES.insert(0, DEFAULT_LOCALE)
+
+RTL_LANGUAGES = frozenset(
+    {
+        "ar",  # Arabic
+        "ckb",  # Sorani Kurdish
+        "dv",  # Dhivehi
+        "fa",  # Persian
+        "he",  # Hebrew
+        "iw",  # Hebrew (legacy code)
+        "ku",  # Kurdish
+        "ps",  # Pashto
+        "sd",  # Sindhi
+        "ug",  # Uyghur
+        "ur",  # Urdu
+        "yi",  # Yiddish
+    }
+)
+"""Language codes written right-to-left."""
+
+
+def get_text_direction(locale: str) -> str:
+    """Return the text direction of a locale.
+
+    Args:
+        locale: A locale code, e.g. ``"fr"`` or ``"ar_EG"``.
+
+    Returns:
+        ``"rtl"`` for right-to-left languages, ``"ltr"`` otherwise.
+
+    Example:
+        ```python
+        from sqladmin.i18n import get_text_direction
+
+        get_text_direction("ar")  # "rtl"
+        get_text_direction("en")  # "ltr"
+        ```
+    """
+    language = locale.replace("-", "_").split("_")[0].lower()
+    return "rtl" if language in RTL_LANGUAGES else "ltr"
 
 
 try:
@@ -56,7 +100,7 @@ try:
 
     translations: dict[str, NullTranslations] = {
         locale: Translations.load(
-            dirname=pathlib.Path(__file__).parent.joinpath("translations"),
+            dirname=_TRANSLATIONS_DIR,
             locales=[locale],
             domain="admin",
         )

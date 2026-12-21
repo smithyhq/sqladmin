@@ -21,6 +21,18 @@
     flex-shrink: 0;
 }
 
+/* Below lg the fixed-width filter sidebar leaves no room for the table: stack it above. */
+@media (max-width: 991.98px) {
+    .list-with-filters {
+        flex-direction: column;
+    }
+
+    .filter-sidebar-col {
+        width: 100%;
+        order: -1;
+    }
+}
+
 .admin-toast {
     width: auto;
 }

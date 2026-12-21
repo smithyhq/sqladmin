@@ -27,6 +27,7 @@ from starlette.applications import Starlette  # noqa: E402
 from starlette.requests import Request  # noqa: E402
 
 from sqladmin import Admin, ModelView  # noqa: E402
+from sqladmin.filters import OperationColumnFilter  # noqa: E402
 
 Base = declarative_base()
 
@@ -45,6 +46,7 @@ USERS = ["alice", "bob", "carol", "protected", "broken"]
 
 class UserAdmin(ModelView, model=User):
     column_list = [User.id, User.name]
+    column_filters = [OperationColumnFilter(User.name)]
 
     async def check_can_delete(self, request: Request, model: Any) -> bool:
         return model.name != "protected"

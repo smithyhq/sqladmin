@@ -8,6 +8,12 @@
     margin-right: 5px;
 }
 
+/* A form marked with data-once has been submitted and is waiting to finish. */
+form[data-once-locked] [type="submit"] {
+    opacity: 0.65;
+    cursor: progress;
+}
+
 .min-w-0 {
     min-width: 0 !important;
 }

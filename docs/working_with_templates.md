@@ -189,6 +189,19 @@ fully replaced one of these templates, update your copy:
             class="btn btn-danger w-100">
     ```
 
+- **`create.html`, `edit.html`, `details.html` and
+  `modals/details_action_confirmation.html`:** the forms in these templates
+  carry a `data-once` attribute, which makes `main.js` ignore any further
+  submission of the same form after the first one (for example a double
+  click on Save, or clicking two different save buttons in a row). If you
+  fully override one of these templates, put `data-once` on the `<form>`
+  element — not on the submit buttons — to keep this protection; without
+  it, repeated clicks submit the form again:
+
+    ```html
+    <form data-once method="POST" action="...">
+    ```
+
 The delete endpoint still returns the next URL as plain text, and now also
 sends it in the `HX-Redirect` header.
 

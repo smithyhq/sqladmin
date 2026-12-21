@@ -52,6 +52,31 @@ document.addEventListener('htmx:error', function (event) {
   alert(event.detail.error ? message + ': ' + event.detail.error : message);
 });
 
+// Prevent duplicate submissions from repeated clicks: a form marked with
+// `data-once` is locked on its first submit event, and later submits (from
+// any of its submit buttons) are cancelled. Locking on submit rather than
+// click means an invalid form never locks, since the browser cancels the
+// submission before the submit event fires. A successful submit navigates
+// away; the back/forward cache unlock below covers returning to the page.
+document.addEventListener('submit', function (event) {
+  var form = event.target;
+  if (!form.matches('form[data-once]') || event.defaultPrevented) {
+    return;
+  }
+  if (form.hasAttribute('data-once-locked')) {
+    event.preventDefault();
+    return;
+  }
+  form.setAttribute('data-once-locked', '');
+});
+
+// A page restored from the back/forward cache can keep a stale lock.
+window.addEventListener('pageshow', function () {
+  document.querySelectorAll('form[data-once-locked]').forEach(function (form) {
+    form.removeAttribute('data-once-locked');
+  });
+});
+
 // Handle import modal
 $(document).on('shown.bs.modal', '#modal-import', function (event) {
   const trigger = $(event.relatedTarget);

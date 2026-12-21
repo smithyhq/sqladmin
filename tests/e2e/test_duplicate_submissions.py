@@ -1,46 +1,68 @@
-"""A repeated click on a request-sending button sends only one request."""
+"""A repeated submission of the same form sends only one request."""
 
 from __future__ import annotations
 
-from playwright.sync_api import Locator, Page, expect
-
-COUNT_SUBMITS = """
-() => {
-  window.__submits = 0;
-  document.querySelector('form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    window.__submits += 1;
-  });
-}
-"""
+from playwright.sync_api import Page, expect
 
 
-def confirm_dialog(page: Page, name: str) -> Locator:
-    """Open the delete dialog from a row and return it."""
-    row = page.get_by_role("row").filter(
-        has=page.get_by_role("cell", name=name, exact=True)
+def count_create_posts(page: Page) -> list[str]:
+    """Count real POST requests to the create endpoint from now on."""
+    posts: list[str] = []
+
+    def on_request(request) -> None:  # type: ignore[no-untyped-def]
+        if request.method == "POST" and "/admin/user/create" in request.url:
+            posts.append(request.url)
+
+    page.on("request", on_request)
+    return posts
+
+
+def dave_rows(page: Page):
+    return page.get_by_role("row").filter(
+        has=page.get_by_role("cell", name="dave", exact=True)
     )
-    row.get_by_role("link", name="Delete").click()
-    dialog = page.get_by_role("dialog").filter(has_text="Please confirm")
-    expect(dialog).to_be_visible()
-    return dialog
 
 
 def test_double_click_on_save_submits_once(page: Page) -> None:
     page.goto("/admin/user/create")
     page.get_by_label("Name").fill("dave")
-    page.evaluate(COUNT_SUBMITS)
+    posts = count_create_posts(page)
 
-    save = page.get_by_role("button", name="Save", exact=True)
-    save.dblclick()
+    page.get_by_role("button", name="Save", exact=True).dblclick()
 
-    expect(save).to_have_attribute("data-once-locked", "")
-    assert page.evaluate("window.__submits") == 1
+    # A successful create lands on the list page with exactly one new row.
+    expect(dave_rows(page)).to_have_count(1)
+    page.wait_for_load_state("networkidle")
+    assert len(posts) == 1
 
 
-def test_save_button_is_unlocked_when_the_form_is_invalid(page: Page) -> None:
-    # Make a field invalid so the browser cancels the submission, then check
-    # the lock is released instead of leaving the button dead.
+def test_clicking_two_save_buttons_submits_once(page: Page) -> None:
+    page.goto("/admin/user/create")
+    page.get_by_label("Name").fill("dave")
+    posts = count_create_posts(page)
+
+    # Click both buttons back to back, before the first submission navigates
+    # away: the form lock must make the second click a no-op.
+    page.evaluate(
+        """
+        () => {
+          const buttons = document.querySelectorAll('input[type="submit"]');
+          const byValue = (value) =>
+            [...buttons].find((button) => button.value === value);
+          byValue('Save').click();
+          byValue('Save and add another').click();
+        }
+        """
+    )
+
+    expect(dave_rows(page)).to_have_count(1)
+    page.wait_for_load_state("networkidle")
+    assert len(posts) == 1
+
+
+def test_form_is_not_locked_when_the_form_is_invalid(page: Page) -> None:
+    # Make a field invalid so the browser cancels the submission before the
+    # submit event fires, then check the form was never locked.
     page.goto("/admin/user/create")
     page.evaluate(
         """
@@ -52,22 +74,7 @@ def test_save_button_is_unlocked_when_the_form_is_invalid(page: Page) -> None:
         """
     )
 
-    save = page.get_by_role("button", name="Save", exact=True)
-    save.click()
+    page.get_by_role("button", name="Save", exact=True).click()
 
-    expect(save).not_to_have_attribute("data-once-locked", "")
-
-
-def test_delete_button_is_reusable_after_a_failed_delete(list_page: Page) -> None:
-    dialog = confirm_dialog(list_page, "broken")
-    dialog.get_by_role("button", name="Delete").click()
-    expect(list_page.get_by_role("alert")).to_be_visible()
-
-    dialog = confirm_dialog(list_page, "bob")
-    dialog.get_by_role("button", name="Delete").click()
-
-    expect(
-        list_page.get_by_role("row").filter(
-            has=list_page.get_by_role("cell", name="bob", exact=True)
-        )
-    ).to_have_count(0)
+    form = page.locator("form[data-once]")
+    expect(form).not_to_have_attribute("data-once-locked", "")

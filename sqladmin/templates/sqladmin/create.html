@@ -9,7 +9,7 @@
     <div class="card-body border-bottom py-3">
       {% block create_form %}
       <form action="{{ url_for('admin:create', identity=model_view.identity) }}" method="POST"
-        enctype="multipart/form-data">
+        enctype="multipart/form-data" data-once>
         <div class="row">
           {% if error %}
           <div class="alert alert-danger alert-preline" role="alert">{{ error }}</div>
@@ -27,11 +27,11 @@
           <div class="col-md-6">
             <div class="btn-group flex-wrap">
               {% block submit_buttons_bottom  %}
-                <input type="submit" name="save" data-once value="{{ _('Save') }}" class="btn">
+                <input type="submit" name="save" value="{{ _('Save') }}" class="btn">
                 {% if model_view.can_edit and model_view.has_permission(request, "edit") %}
-                <input type="submit" name="save" data-once value="{{ _('Save and continue editing') }}" class="btn">
+                <input type="submit" name="save" value="{{ _('Save and continue editing') }}" class="btn">
                 {% endif %}
-                <input type="submit" name="save" data-once value="{{ _('Save and add another') }}" class="btn">
+                <input type="submit" name="save" value="{{ _('Save and add another') }}" class="btn">
               {% endblock %}
             </div>
           </div>

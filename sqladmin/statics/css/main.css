@@ -8,8 +8,8 @@
     margin-right: 5px;
 }
 
-/* An element marked with data-once is waiting for its request to finish. */
-[data-once-locked] {
+/* A form marked with data-once has been submitted and is waiting to finish. */
+form[data-once-locked] [type="submit"] {
     opacity: 0.65;
     cursor: progress;
 }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ get_locale() }}" dir="{{ get_text_direction(get_locale()) }}">
 
 <head>
   {% block head_meta %}
@@ -9,7 +9,7 @@
   <meta name="htmx-config" content='{"history": false}'>
   {% endblock %}
   {% block head_css %}
-  <link rel="stylesheet" href="{{ url_for('admin:statics', path='css/tabler.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('admin:statics', path='css/tabler.rtl.min.css' if get_text_direction(get_locale()) == 'rtl' else 'css/tabler.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('admin:statics', path='css/tabler-icons.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('admin:statics', path='css/fontawesome-all.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('admin:statics', path='css/select2.min.css') }}">

@@ -6,7 +6,8 @@
       <div class="modal-body text-center py-4">
         <i class="text-danger fa-solid fa-triangle-exclamation fa-2x"></i>
         <h3>{{ _("Please confirm") }}</h3>
-        <div id="modal-delete-text" class="text-muted"></div>
+        <div id="modal-delete-text" class="text-muted"
+          data-template="{{ _('This will permanently delete %(name)s %(pk)s?', name='{name}', pk='{pk}') }}"></div>
       </div>
       <div class="modal-footer">
         <div class="w-100">
@@ -17,7 +18,8 @@
               </a>
             </div>
             <div class="col">
-              <button id="modal-delete-button" data-url="" class="btn btn-danger w-100">
+              <button id="modal-delete-button" hx-swap="none" hx-sync="this:drop" hx-config='{"timeout": 0}'
+                data-error-text="{{ _('The request failed') }}" class="btn btn-danger w-100">
                 {{ _("Delete") }}
               </button>
             </div>

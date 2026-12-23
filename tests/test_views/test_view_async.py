@@ -1,5 +1,6 @@
 import enum
 import json
+import re
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Any
 
@@ -27,6 +28,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 
 from sqladmin import Admin, ModelView
+from sqladmin.exceptions import ImproperlyConfigured, ModelValidationError
 from tests.common import async_engine as engine
 
 pytestmark = pytest.mark.anyio
@@ -185,6 +187,14 @@ class WithDefaults(Base):
     is_active = Column(Boolean, nullable=False, default=True)
 
 
+class AsyncValidation(Base):
+    __tablename__ = "async_validation"
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    # Clashes with a WTForms attribute, so its form field is named "data_".
+    data = Column(String)
+
+
 @pytest.fixture(autouse=True)
 async def prepare_database() -> AsyncGenerator[None, None]:
     async with engine.begin() as conn:
@@ -203,6 +213,20 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         yield client
+
+
+_FORM_CONTROL_ID = re.compile(r'<(?:input|select|textarea)\b[^>]*\bid="([^"]+)"')
+
+
+def _rendered_form_field_ids(html: str) -> list[str]:
+    marker = '<fieldset class="form-fieldset">'
+    assert marker in html, "expected form fieldset was not rendered"
+
+    fieldset = html.split(marker, 1)[1]
+    assert "</fieldset>" in fieldset, "form fieldset was not closed"
+
+    fieldset = fieldset.split("</fieldset>", 1)[0]
+    return _FORM_CONTROL_ID.findall(fieldset)
 
 
 class UserAdmin(ModelView, model=User):
@@ -241,6 +265,21 @@ class UserAdmin(ModelView, model=User):
     }
     save_as = True
     can_import = True
+    form_create_rules = [
+        "name",
+        "email",
+        "addresses",
+        "profile",
+        "date_of_birth",
+        "status",
+    ]
+    form_edit_rules = [
+        "name",
+        "email",
+        "addresses",
+        "profile",
+        "date_of_birth",
+    ]
 
 
 class AddressAdmin(ModelView, model=Address):
@@ -311,6 +350,37 @@ class WithDefaultsAdmin(ModelView, model=WithDefaults):
     pass
 
 
+class AsyncValidationAdmin(ModelView, model=AsyncValidation):
+    column_list = [AsyncValidation.name]
+
+    async def on_model_change(
+        self, data: dict, model: Any, is_created: bool, request: Request
+    ) -> None:
+        name = data.get("name")
+        if name == "invalid":
+            raise ModelValidationError(name="This name is forbidden")
+        if name == "formlevel":
+            raise ModelValidationError("Cross-field check failed")
+        if name == "anything":
+            raise ModelValidationError()
+        if name == "mixed":
+            raise ModelValidationError(
+                "Cross-field check failed", name="This name is forbidden"
+            )
+        if name == "datacol":
+            raise ModelValidationError(data="Data is invalid")
+        if name == "unknown":
+            raise ModelValidationError(nope="Unknown field message")
+        if name == "multi":
+            raise ModelValidationError("First problem", "Second problem")
+
+    async def after_model_change(
+        self, data: dict, model: Any, is_created: bool, request: Request
+    ) -> None:
+        if data.get("name") == "after":
+            raise ModelValidationError("Raised after commit")
+
+
 admin.add_view(UserAdmin)
 admin.add_view(AddressAdmin)
 admin.add_view(ProfileAdmin)
@@ -319,6 +389,7 @@ admin.add_view(EachRowActionAdmin)
 admin.add_view(ProductAdmin)
 admin.add_view(PersonAdmin)
 admin.add_view(WithDefaultsAdmin)
+admin.add_view(AsyncValidationAdmin)
 admin.add_view(WorkerAdmin)
 
 
@@ -610,6 +681,7 @@ async def test_delete_endpoint_not_found_response(client: AsyncClient) -> None:
 
     assert response.status_code == 200
     assert "error=404%3A+Object+not+found" in response.text
+    assert response.headers["HX-Redirect"] == response.text
 
     stmt = select(func.count(User.id))
     async with session_maker() as s:
@@ -633,6 +705,8 @@ async def test_delete_endpoint(client: AsyncClient) -> None:
     response = await client.delete("/admin/user/delete?pks=1")
 
     assert response.status_code == 200
+    assert response.text == "http://testserver/admin/user/list"
+    assert response.headers["HX-Redirect"] == response.text
 
     async with session_maker() as s:
         result = await s.execute(stmt)
@@ -1004,6 +1078,49 @@ async def test_update_get_page(client: AsyncClient) -> None:
     assert '<select class="form-control" id="user" name="user">' in response.text
     assert '<option value="__None"></option>' in response.text
     assert '<option selected value="1">User 1</option>' in response.text
+
+
+async def test_form_field_order_follows_configured_rules(
+    client: AsyncClient,
+) -> None:
+    response = await client.get("/admin/user/create")
+
+    assert response.status_code == 200
+    expected_create = [
+        "name",
+        "email",
+        "addresses",
+        "profile",
+        "date_of_birth",
+        "status",
+    ]
+    field_ids = _rendered_form_field_ids(response.text)
+    ids = [name for name in field_ids if name in expected_create]
+    assert ids == expected_create
+    assert "meta_data" not in field_ids
+
+    async with session_maker() as session:
+        user = User(name="Joe")
+        session.add(user)
+        await session.flush()
+        user_id = user.id
+        await session.commit()
+
+    response = await client.get(f"/admin/user/edit/{user_id}")
+
+    assert response.status_code == 200
+    expected_edit = [
+        "name",
+        "email",
+        "addresses",
+        "profile",
+        "date_of_birth",
+    ]
+    field_ids = _rendered_form_field_ids(response.text)
+    ids = [name for name in field_ids if name in expected_edit]
+    assert ids == expected_edit
+    assert "meta_data" not in field_ids
+    assert "status" not in field_ids
 
 
 async def test_update_submit_form(client: AsyncClient) -> None:
@@ -2272,3 +2389,304 @@ async def test_hybrid_property_sql_expression() -> None:
     # Class-level access goes through _person_name_expression, which appends
     # " inplace"; the instance getter appends "Hybrid" instead.
     assert value == "Daniel inplace"
+
+
+async def test_model_hooks_receive_session() -> None:
+    calls: list[tuple[str, Any, bool]] = []
+
+    class SessionHookProductAdmin(ModelView, model=Product):
+        async def on_model_change(
+            self,
+            data: dict,
+            model: Any,
+            is_created: bool,
+            request: Request,
+            session: AsyncSession | None = None,
+        ) -> None:
+            calls.append(("on_change", session, model in session))
+            # Written through the hook session: committed with the main change.
+            session.add(Movie())
+
+        async def after_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            calls.append(("after_change", None, is_created))
+
+        async def on_model_delete(
+            self, model: Any, request: Request, *, session: AsyncSession | None = None
+        ) -> None:
+            calls.append(("on_delete", session, model in session))
+            session.add(Movie())
+
+        async def after_model_delete(self, model: Any, request: Request) -> None:
+            calls.append(("after_delete", None, True))
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(SessionHookProductAdmin)
+
+    transport = ASGITransport(app=local_app)
+    async with AsyncClient(
+        transport=transport, base_url="http://testserver"
+    ) as local_client:
+        response = await local_client.post(
+            "/admin/product/create",
+            data={"name": "RAM", "price": "1", "is_sold": "y"},
+        )
+        assert response.status_code == 302
+
+        response = await local_client.post(
+            "/admin/product/edit/1",
+            data={"name": "RAM edited", "price": "2", "is_sold": "y"},
+        )
+        assert response.status_code == 302
+
+        response = await local_client.delete("/admin/product/delete?pks=1")
+        assert response.status_code == 200
+
+    assert [name for name, _, _ in calls] == [
+        "on_change",
+        "after_change",
+        "on_change",
+        "after_change",
+        "on_delete",
+        "after_delete",
+    ]
+    assert all(
+        isinstance(s, AsyncSession) for name, s, _ in calls if name.startswith("on")
+    )
+    # On create the hook runs before ``session.add(obj)``, so the new object
+    # is not in the session yet. On edit and delete the loaded object is.
+    assert calls[0][2] is False
+    assert calls[2][2] is True
+    assert calls[4][2] is True
+
+    async with session_maker() as s:
+        assert (await s.execute(select(func.count(Movie.id)))).scalar_one() == 3
+        assert (await s.execute(select(func.count(Product.id)))).scalar_one() == 0
+
+
+async def test_after_model_hooks_receive_committed_session() -> None:
+    calls: list[str] = []
+
+    class AfterSessionProductAdmin(ModelView, model=Product):
+        async def on_model_change(
+            self, data: dict, model: Any, is_created: bool, request: Request
+        ) -> None:
+            calls.append("on_change")
+
+        async def after_model_change(
+            self,
+            data: dict,
+            model: Any,
+            is_created: bool,
+            request: Request,
+            session: AsyncSession | None = None,
+        ) -> None:
+            assert isinstance(session, AsyncSession)
+            calls.append("after_change")
+            # The main change is already committed; this write needs its own.
+            session.add(Movie())
+            await session.commit()
+
+        async def on_model_delete(self, model: Any, request: Request) -> None:
+            calls.append("on_delete")
+
+        async def after_model_delete(
+            self, model: Any, request: Request, session: AsyncSession | None = None
+        ) -> None:
+            assert isinstance(session, AsyncSession)
+            calls.append("after_delete")
+            session.add(Movie())
+            await session.commit()
+
+    local_app = Starlette()
+    local_admin = Admin(app=local_app, engine=engine)
+    local_admin.add_view(AfterSessionProductAdmin)
+
+    transport = ASGITransport(app=local_app)
+    async with AsyncClient(
+        transport=transport, base_url="http://testserver"
+    ) as local_client:
+        response = await local_client.post(
+            "/admin/product/create",
+            data={"name": "RAM", "price": "1", "is_sold": "y"},
+        )
+        assert response.status_code == 302
+
+        response = await local_client.delete("/admin/product/delete?pks=1")
+        assert response.status_code == 200
+
+    assert calls == ["on_change", "after_change", "on_delete", "after_delete"]
+    async with session_maker() as s:
+        assert (await s.execute(select(func.count(Movie.id)))).scalar_one() == 2
+
+
+async def test_validation_error(client: AsyncClient):
+    # Test creation with invalid data (field error)
+    response = await client.post(
+        "/admin/async-validation/create",
+        data={"name": "invalid"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"This name is forbidden" in response.content
+
+    # Nothing was saved
+    async with session_maker() as session:
+        rejected = (
+            await session.execute(
+                select(AsyncValidation).where(AsyncValidation.name == "invalid")
+            )
+        ).scalar_one_or_none()
+    assert rejected is None
+
+    # Test creation with valid data
+    response = await client.post(
+        "/admin/async-validation/create",
+        data={"name": "valid"},
+    )
+
+    # Redirect after success
+    assert response.status_code == 302, response.content
+
+    # Test edit with field error
+    async with session_maker() as session:
+        obj = AsyncValidation(id=9999, name="original")
+        session.add(obj)
+        await session.commit()
+
+    response = await client.post(
+        "/admin/async-validation/edit/9999",
+        data={"name": "invalid"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"This name is forbidden" in response.content
+
+    # The row is unchanged
+    async with session_maker() as session:
+        unchanged = (
+            await session.execute(
+                select(AsyncValidation).where(AsyncValidation.id == 9999)
+            )
+        ).scalar_one()
+    assert unchanged.name == "original"
+
+    # Test edit with valid data
+    response = await client.post(
+        "/admin/async-validation/edit/9999",
+        data={"name": "updated"},
+    )
+
+    assert response.status_code == 302, response.content
+
+
+async def test_validation_error_form_level(client: AsyncClient) -> None:
+    """Test that form-level validation errors are displayed on the page."""
+    # Create a record to edit
+    async with session_maker() as session:
+        obj = AsyncValidation(id=9998, name="test")
+        session.add(obj)
+        await session.commit()
+
+    # Test create with form-level error
+    response = await client.post(
+        "/admin/async-validation/create",
+        data={"name": "formlevel"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Cross-field check failed" in response.content
+
+    # Test edit with form-level error
+    response = await client.post(
+        "/admin/async-validation/edit/9998",
+        data={"name": "formlevel"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Cross-field check failed" in response.content
+
+    # Test create with bare form-level error
+    response = await client.post(
+        "/admin/async-validation/create",
+        data={"name": "anything"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Validation error" in response.content
+
+    # Test create with bare form-level error
+    response = await client.post(
+        "/admin/async-validation/edit/9998",
+        data={"name": "anything"},
+    )
+
+    assert response.status_code == 400, response.content
+    assert b"Validation error" in response.content
+
+
+MODEL_VALIDATION_CASES = [
+    pytest.param(
+        "mixed",
+        [
+            b'alert-preline" role="alert">Cross-field check failed<',
+            b'<div class="invalid-feedback">This name is forbidden</div>',
+        ],
+        id="form-and-field",
+    ),
+    pytest.param(
+        "invalid",
+        [
+            b"Please correct the errors below.",
+            b'<div class="invalid-feedback">This name is forbidden</div>',
+        ],
+        id="field-only-summary",
+    ),
+    pytest.param(
+        "datacol",
+        [b'<div class="invalid-feedback">Data is invalid</div>'],
+        id="reserved-column-name",
+    ),
+    pytest.param(
+        "unknown",
+        [b"nope: Unknown field message"],
+        id="unknown-field-only",
+    ),
+    pytest.param(
+        "multi",
+        [b"First problem\nSecond problem"],
+        id="multiple-form-errors",
+    ),
+]
+
+
+@pytest.mark.parametrize("name, expected", MODEL_VALIDATION_CASES)
+async def test_model_validation_error_cases(
+    client: AsyncClient, name: str, expected: list[bytes]
+) -> None:
+    async with session_maker() as session:
+        session.add(AsyncValidation(id=9997, name="original"))
+        await session.commit()
+
+    for url in ("/admin/async-validation/create", "/admin/async-validation/edit/9997"):
+        response = await client.post(url, data={"name": name})
+
+        assert response.status_code == 400, response.content
+        for message in expected:
+            assert message in response.content, (url, message)
+
+
+async def test_model_validation_error_after_model_change(client: AsyncClient) -> None:
+    """Raised after the commit: a programming error, and the row stays saved."""
+    with pytest.raises(ImproperlyConfigured, match="Raised after commit"):
+        await client.post("/admin/async-validation/create", data={"name": "after"})
+
+    async with session_maker() as session:
+        obj = (
+            await session.execute(
+                select(AsyncValidation).where(AsyncValidation.name == "after")
+            )
+        ).scalar_one_or_none()
+    assert obj is not None

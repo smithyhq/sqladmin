@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SQLAdmin VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-09-16 14:31+0000\n"
+"POT-Creation-Date: 2026-12-14 22:18+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Vahid Hasanzade <@vahidzhe>\n"
 "Language: de\n"
@@ -18,52 +18,60 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: sqladmin/contrib/rbac.py:369
+#: sqladmin/application.py:860
+msgid "Please correct the errors below."
+msgstr "Bitte korrigieren Sie die unten stehenden Fehler."
+
+#: sqladmin/forms.py:771
+msgid "Validation error"
+msgstr "Validierungsfehler"
+
+#: sqladmin/contrib/rbac.py:368
 msgid "List"
 msgstr "Liste"
 
-#: sqladmin/contrib/rbac.py:370
+#: sqladmin/contrib/rbac.py:369
 msgid "Details"
 msgstr "Details"
 
-#: sqladmin/contrib/rbac.py:371
+#: sqladmin/contrib/rbac.py:370
 msgid "Create"
 msgstr "Erstellen"
 
-#: sqladmin/contrib/rbac.py:372 sqladmin/templates/sqladmin/details.html:80
-#: sqladmin/templates/sqladmin/list.html:166
+#: sqladmin/contrib/rbac.py:371 sqladmin/templates/sqladmin/details.html:80
+#: sqladmin/templates/sqladmin/list.html:167
 msgid "Edit"
 msgstr "Bearbeiten"
 
-#: sqladmin/contrib/rbac.py:373 sqladmin/templates/sqladmin/details.html:73
-#: sqladmin/templates/sqladmin/list.html:174
-#: sqladmin/templates/sqladmin/modals/delete.html:21
+#: sqladmin/contrib/rbac.py:372 sqladmin/templates/sqladmin/details.html:73
+#: sqladmin/templates/sqladmin/list.html:175
+#: sqladmin/templates/sqladmin/modals/delete.html:23
 msgid "Delete"
 msgstr "Löschen"
 
-#: sqladmin/contrib/rbac.py:374 sqladmin/templates/sqladmin/list.html:21
+#: sqladmin/contrib/rbac.py:373 sqladmin/templates/sqladmin/list.html:21
 #: sqladmin/templates/sqladmin/list.html:35
 msgid "Export"
 msgstr "Exportieren"
 
-#: sqladmin/contrib/rbac.py:375
+#: sqladmin/contrib/rbac.py:374
 #: sqladmin/templates/sqladmin/modals/import.html:44
 msgid "Import"
 msgstr "Importieren"
 
-#: sqladmin/contrib/rbac.py:423
+#: sqladmin/contrib/rbac.py:416
 msgid "Access"
 msgstr "Zugriff"
 
-#: sqladmin/contrib/rbac.py:467
+#: sqladmin/contrib/rbac.py:463
 msgid "Page"
 msgstr "Seite"
 
-#: sqladmin/contrib/rbac.py:467 sqladmin/contrib/rbac.py:573
+#: sqladmin/contrib/rbac.py:463 sqladmin/contrib/rbac.py:571
 msgid "Permissions"
 msgstr "Berechtigungen"
 
-#: sqladmin/contrib/rbac.py:627
+#: sqladmin/contrib/rbac.py:625
 #, python-format
 msgid "You are not allowed to grant: %(permissions)s"
 msgstr "Sie dürfen folgende Berechtigungen nicht vergeben: %(permissions)s"
@@ -76,7 +84,7 @@ msgstr "Neu: %(name)s"
 
 #: sqladmin/templates/sqladmin/create.html:24
 #: sqladmin/templates/sqladmin/edit.html:26
-#: sqladmin/templates/sqladmin/modals/delete.html:16
+#: sqladmin/templates/sqladmin/modals/delete.html:17
 #: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:16
 #: sqladmin/templates/sqladmin/modals/import.html:39
 #: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:16
@@ -144,47 +152,47 @@ msgstr "Aktionen"
 msgid "Delete selected items"
 msgstr "Ausgewählte Einträge löschen"
 
-#: sqladmin/templates/sqladmin/list.html:106
-#: sqladmin/templates/sqladmin/list.html:108
+#: sqladmin/templates/sqladmin/list.html:107
+#: sqladmin/templates/sqladmin/list.html:109
 msgid "Search"
 msgstr "Suche"
 
-#: sqladmin/templates/sqladmin/list.html:124
+#: sqladmin/templates/sqladmin/list.html:125
 msgid "Select all"
 msgstr "Alle auswählen"
 
-#: sqladmin/templates/sqladmin/list.html:155
+#: sqladmin/templates/sqladmin/list.html:156
 msgid "Select item"
 msgstr "Eintrag auswählen"
 
-#: sqladmin/templates/sqladmin/list.html:160
+#: sqladmin/templates/sqladmin/list.html:161
 msgid "View"
 msgstr "Ansehen"
 
-#: sqladmin/templates/sqladmin/list.html:220
+#: sqladmin/templates/sqladmin/list.html:221
 #, python-format
 msgid "Showing %(start)s to %(end)s of %(count)s items"
 msgstr "Zeige %(start)s bis %(end)s von %(count)s Einträgen"
 
-#: sqladmin/templates/sqladmin/list.html:233
+#: sqladmin/templates/sqladmin/list.html:234
 msgid "prev"
 msgstr "zurück"
 
-#: sqladmin/templates/sqladmin/list.html:246
+#: sqladmin/templates/sqladmin/list.html:247
 msgid "next"
 msgstr "weiter"
 
-#: sqladmin/templates/sqladmin/list.html:252
+#: sqladmin/templates/sqladmin/list.html:253
 msgid "Show"
 msgstr "Zeige"
 
-#: sqladmin/templates/sqladmin/list.html:255
-#: sqladmin/templates/sqladmin/list.html:261
+#: sqladmin/templates/sqladmin/list.html:256
+#: sqladmin/templates/sqladmin/list.html:262
 #, python-format
 msgid "%(size)s / Page"
 msgstr "%(size)s / Seite"
 
-#: sqladmin/templates/sqladmin/list.html:274
+#: sqladmin/templates/sqladmin/list.html:275
 msgid "Filters"
 msgstr "Filter"
 
@@ -237,8 +245,18 @@ msgstr "Filter anwenden"
 msgid "Please confirm"
 msgstr "Bitte bestätigen"
 
-#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:21
-#: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:21
+#: sqladmin/templates/sqladmin/modals/delete.html:10
+#, python-format
+msgid "This will permanently delete %(name)s %(pk)s?"
+msgstr ""
+
+#: sqladmin/templates/sqladmin/modals/delete.html:22
+msgid "The request failed"
+msgstr ""
+
+#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:23
+#: sqladmin/templates/sqladmin/modals/details_action_confirmation.html:27
+#: sqladmin/templates/sqladmin/modals/list_action_confirmation.html:22
 msgid "Yes"
 msgstr "Ja"
 

@@ -1,11 +1,22 @@
 import enum
+import threading
 from collections.abc import Generator
+from typing import Any
 from uuid import UUID as PyUUID
 
 import pytest
 from jinja2 import TemplateNotFound
 from markupsafe import Markup
-from sqlalchemy import Boolean, Column, Enum, ForeignKey, Integer, String, select
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Enum,
+    ForeignKey,
+    Integer,
+    String,
+    event,
+    select,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import (
     Mapped,
@@ -20,11 +31,16 @@ from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.testclient import TestClient
+from wtforms import Form, StringField
 
 from sqladmin import Admin, ModelView, expose
-from sqladmin.exceptions import InvalidModelError
+from sqladmin.exceptions import ImproperlyConfigured, InvalidModelError
 from sqladmin.filters import AllUniqueStringValuesFilter
-from sqladmin.helpers import get_column_python_type
+from sqladmin.helpers import (
+    get_column_python_type,
+    get_object_identifier,
+    object_identifier_values,
+)
 from tests.common import sync_engine as engine
 
 pytestmark = pytest.mark.anyio
@@ -114,6 +130,14 @@ class Shipment(Base):
     destination_address = relationship("Address", foreign_keys=[destination_address_id])
 
 
+class ReservedName(Base):
+    __tablename__ = "reserved_names"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    data = Column(String)
+
+
 @pytest.fixture(autouse=True)
 def prepare_database() -> Generator[None, None, None]:
     Base.metadata.create_all(engine)
@@ -175,6 +199,13 @@ def test_column_list_by_str_name() -> None:
         column_list = ["id", "user_id"]
 
     assert AddressAdmin().get_list_columns() == ["id", "user_id"]
+
+
+def test_column_list_preserves_configured_order() -> None:
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.name, User.id]
+
+    assert UserAdmin().get_list_columns() == ["name", "id"]
 
 
 def test_column_filters() -> None:
@@ -445,6 +476,180 @@ def test_form_excluded_columns_by_model_column() -> None:
     assert UserAdmin().get_form_columns() == ["addresses", "profile", "groups", "name"]
 
 
+async def test_form_rules_preserve_configured_order() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_include_pk = True
+        form_create_rules = ["name", "id"]
+        form_edit_rules = ["id", "name"]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    create_form = await model_view.scaffold_form(model_view._form_create_rules)
+    edit_form = await model_view.scaffold_form(model_view._form_edit_rules)
+
+    assert list(create_form()._fields) == ["name", "id"]
+    assert list(edit_form()._fields) == ["id", "name"]
+
+
+async def test_form_rules_respect_form_columns() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_columns = ["name"]
+        form_include_pk = True
+        form_create_rules = ["id", "name"]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+    form = await model_view.scaffold_form(model_view._form_create_rules)
+
+    assert list(form()._fields) == ["name"]
+
+
+async def test_form_without_rules_uses_default_order() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_columns = [User.name, User.id]
+        form_include_pk = True
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    for rules in (None, []):
+        form = await model_view.scaffold_form(rules)
+        assert list(form()._fields) == ["name", "id"]
+
+
+async def test_form_rules_override_specific_rules() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_include_pk = True
+        form_rules = ["name", "id"]
+        form_create_rules = ["id", "name"]
+        form_edit_rules = ["id", "name"]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    create_form = await model_view.scaffold_form(model_view._form_create_rules)
+    edit_form = await model_view.scaffold_form(model_view._form_edit_rules)
+
+    assert list(create_form()._fields) == ["name", "id"]
+    assert list(edit_form()._fields) == ["name", "id"]
+
+
+async def test_empty_form_rules_use_specific_rules() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_include_pk = True
+        form_rules = []
+        form_create_rules = ["name", "id"]
+        form_edit_rules = ["id", "name"]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    create_form = await model_view.scaffold_form(model_view._form_create_rules)
+    edit_form = await model_view.scaffold_form(model_view._form_edit_rules)
+
+    assert list(create_form()._fields) == ["name", "id"]
+    assert list(edit_form()._fields) == ["id", "name"]
+
+
+async def test_duplicate_and_unknown_form_rules_are_ignored() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_include_pk = True
+        form_create_rules = [User.name, "missing", "name", User.id]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+    form = await model_view.scaffold_form(model_view._form_create_rules)
+
+    assert list(form()._fields) == ["name", "id"]
+
+
+async def test_form_rules_accept_model_attributes() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_include_pk = True
+        form_create_rules = [User.name, User.id]
+        form_edit_rules = [User.id, User.name]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    create_form = await model_view.scaffold_form(model_view._form_create_rules)
+    edit_form = await model_view.scaffold_form(model_view._form_edit_rules)
+
+    assert list(create_form()._fields) == ["name", "id"]
+    assert list(edit_form()._fields) == ["id", "name"]
+
+
+async def test_form_rules_with_no_eligible_fields_raise() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_create_rules = ["missing"]
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        UserAdmin()
+
+
+async def test_form_rules_outside_form_columns_raise() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_columns = ["name"]
+        form_create_rules = ["id"]
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        UserAdmin()
+
+
+async def test_form_rules_attribute_key_not_on_model_raises() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_create_rules = [Address.user_id]
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        UserAdmin()
+
+
+async def test_form_edit_rules_with_no_eligible_fields_raise() -> None:
+    class UserAdmin(ModelView, model=User):
+        form_edit_rules = ["missing"]
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        UserAdmin()
+
+
+async def test_scaffold_form_rejects_invalid_direct_rules() -> None:
+    class UserAdmin(ModelView, model=User):
+        pass
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+
+    with pytest.raises(ImproperlyConfigured, match="do not match any eligible"):
+        await model_view.scaffold_form(["missing"])
+
+
+async def test_form_rules_keep_wtforms_reserved_names() -> None:
+    class ReservedNameAdmin(ModelView, model=ReservedName):
+        form_create_rules = ["name", "data"]
+
+    model_view = ReservedNameAdmin()
+    model_view.session_maker = session_maker
+    form = await model_view.scaffold_form(model_view._form_create_rules)
+
+    assert list(form()._fields) == ["name", "data_"]
+
+
+async def test_custom_form_is_not_affected_by_rules() -> None:
+    class CustomForm(Form):
+        name = StringField()
+
+    class UserAdmin(ModelView, model=User):
+        form = CustomForm
+        form_create_rules = ["missing"]
+
+    model_view = UserAdmin()
+    model_view.session_maker = session_maker
+    form = await model_view.scaffold_form(model_view._form_create_rules)
+
+    assert form is CustomForm
+
+
 def test_export_columns_default() -> None:
     class UserAdmin(ModelView, model=User):
         pass
@@ -614,6 +819,34 @@ async def test_get_model_objects_uses_list_query() -> None:
     assert len(await view.get_model_objects(request)) == 1
 
 
+async def test_filter_lookups_run_sync_queries_in_thread() -> None:
+    session = session_maker()
+    session.add(User(name="batman"))
+    session.commit()
+
+    class UserAdmin(ModelView, model=User):
+        session_maker = session_maker
+
+    view = UserAdmin()
+    request = Request({"type": "http"})
+    threads = []
+
+    def record_thread(*args: object) -> None:
+        threads.append(threading.get_ident())
+
+    event.listen(engine, "before_cursor_execute", record_thread)
+    try:
+        lookups = await AllUniqueStringValuesFilter(User.name).lookups(
+            request, User, view._run_arbitrary_query
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", record_thread)
+
+    assert lookups == [("__all", "All"), ("batman", "batman")]
+    assert threads
+    assert threading.get_ident() not in threads
+
+
 async def test_get_details_query() -> None:
     session = session_maker()
     batman = User(id=123, name="batman")
@@ -719,6 +952,47 @@ async def test_model_property_in_columns() -> None:
         "name",
     ]
     assert await UserAdmin().get_prop_value(user, "name_with_id") == "batman - 1"
+
+
+def test_pk_attribute_name_differs_from_column_name() -> None:
+    class Item(Base):
+        __tablename__ = "items_pk_attr"
+
+        id_ = Column("id", Integer, primary_key=True)
+
+    class ItemAdmin(ModelView, model=Item): ...
+
+    assert ItemAdmin()._get_default_sort() == [("id_", False)]
+    assert ItemAdmin().get_list_columns() == ["id_"]
+    assert get_object_identifier(Item(id_=1)) == 1
+
+    request = Request({"type": "http", "query_string": b""})
+    stmt = ItemAdmin().sort_query(select(Item), request)
+    assert "ORDER BY items_pk_attr.id ASC" in str(stmt)
+
+
+def test_composite_pk_attribute_names_differ_from_column_names() -> None:
+    class Pair(Base):
+        __tablename__ = "pairs_pk_attr"
+
+        a_ = Column("a", Integer, primary_key=True)
+        b_ = Column("b", String, primary_key=True)
+
+    class PairAdmin(ModelView, model=Pair): ...
+
+    assert PairAdmin.pk_attr_names == ("a_", "b_")
+    assert PairAdmin()._get_default_sort() == [("a_", False), ("b_", False)]
+    assert PairAdmin().get_list_columns() == ["a_", "b_"]
+
+    # Values come out in primary key order, ";"-joined and escaped, and
+    # round-trip through object_identifier_values in the same order.
+    identifier = get_object_identifier(Pair(a_=1, b_="x;y"))
+    assert identifier == "1;x\\;y"
+    assert object_identifier_values(identifier, Pair) == (1, "x;y")
+
+    request = Request({"type": "http", "query_string": b""})
+    stmt = PairAdmin().sort_query(select(Pair), request)
+    assert "ORDER BY pairs_pk_attr.a ASC, pairs_pk_attr.b ASC" in str(stmt)
 
 
 def test_sort_query() -> None:
@@ -866,6 +1140,237 @@ def test_search_two_fks_to_same_model() -> None:
     assert "destination_address_id" in stmt_str
 
 
+def _list_request(query_string: bytes) -> Request:
+    return Request({"type": "http", "query_string": query_string})
+
+
+async def test_to_one_sort_and_search_keep_rows_without_related_object() -> None:
+    class AddressAdmin(ModelView, model=Address):
+        column_searchable_list = [Address.name, "user.name"]
+        column_sortable_list = [Address.id, "user.name"]
+
+    admin.add_view(AddressAdmin)
+
+    with session_maker() as session:
+        batman = User(name="batman")
+        alfred = User(name="alfred")
+        session.add_all(
+            [
+                Address(name="home", user=batman),
+                Address(name="office", user=alfred),
+                Address(name="studio"),
+            ]
+        )
+        session.commit()
+
+    # Match that comes only from the related user's name.
+    pagination = await AddressAdmin().list(_list_request(b"search=bat"))
+    assert pagination.count == 1
+    assert [row.name for row in pagination.rows] == ["home"]
+
+    # Match on the address's own name keeps the address without a user.
+    pagination = await AddressAdmin().list(_list_request(b"search=o"))
+    assert pagination.count == 3
+    assert sorted(row.name for row in pagination.rows) == ["home", "office", "studio"]
+
+    for query_string, expected in (
+        (b"sortBy=user.name", ["office", "home"]),
+        (b"sortBy=user.name&sort=desc", ["home", "office"]),
+    ):
+        pagination = await AddressAdmin().list(_list_request(query_string))
+        names = [row.name for row in pagination.rows]
+        assert pagination.count == 3
+        assert sorted(names) == ["home", "office", "studio"]
+        assert [name for name in names if name != "studio"] == expected
+
+
+async def test_to_one_default_sort_keeps_rows_without_related_object() -> None:
+    class AddressAdmin(ModelView, model=Address):
+        column_default_sort = ("user.name", True)
+
+    admin.add_view(AddressAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                Address(name="home", user=User(name="batman")),
+                Address(name="office", user=User(name="alfred")),
+                Address(name="studio"),
+            ]
+        )
+        session.commit()
+
+    pagination = await AddressAdmin().list(_list_request(b""))
+    names = [row.name for row in pagination.rows]
+    assert pagination.count == 3
+    assert sorted(names) == ["home", "office", "studio"]
+    assert [name for name in names if name != "studio"] == ["home", "office"]
+
+
+async def test_to_many_search_does_not_duplicate_parent_rows() -> None:
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+        column_searchable_list = [User.name, "addresses.name"]
+        column_sortable_list = [User.id]
+        column_default_sort = "id"
+        page_size = 2
+
+    admin.add_view(UserAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                User(
+                    name="batman",
+                    addresses=[
+                        Address(name="home"),
+                        Address(name="office"),
+                        Address(name="studio"),
+                    ],
+                ),
+                User(name="robin", addresses=[Address(name="tower")]),
+                User(name="alfred"),
+            ]
+        )
+        session.commit()
+
+    for query_string, expected_count, expected_names in (
+        # Name matches; alfred has no addresses and must still be returned.
+        (b"search=a", 2, ["batman", "alfred"]),
+        (b"search=batman", 1, ["batman"]),
+        # Every one of batman's addresses matches, batman is counted once.
+        (b"search=o", 2, ["batman", "robin"]),
+        # Match that comes only from a child row.
+        (b"search=tower", 1, ["robin"]),
+    ):
+        pagination = await UserAdmin().list(_list_request(query_string))
+        assert pagination.count == expected_count
+        assert [row.name for row in pagination.rows] == expected_names
+
+    sql = str(UserAdmin().search_query(select(User), "o"))
+    assert "EXISTS" in sql
+    assert "JOIN addresses" not in sql
+
+
+async def test_to_one_sort_and_search_on_same_path() -> None:
+    class AddressAdmin(ModelView, model=Address):
+        column_searchable_list = [Address.name, "user.name"]
+        column_sortable_list = ["user.name"]
+
+    admin.add_view(AddressAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                Address(name="home", user=User(name="batman")),
+                Address(name="office", user=User(name="alfred")),
+                Address(name="studio"),
+            ]
+        )
+        session.commit()
+
+    request = _list_request(b"sortBy=user.name&search=bat")
+    pagination = await AddressAdmin().list(request)
+    assert pagination.count == 1
+    assert [row.name for row in pagination.rows] == ["home"]
+
+    stmt = AddressAdmin().sort_query(select(Address), request)
+    stmt = AddressAdmin().search_query(stmt, "bat")
+    assert str(stmt).count("JOIN") == 1
+
+
+async def test_many_to_many_search_does_not_duplicate_parent_rows() -> None:
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+        column_searchable_list = [User.name, "groups.name"]
+        column_default_sort = "id"
+
+    admin.add_view(UserAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                User(
+                    name="batman",
+                    groups=[Group(name="justice"), Group(name="justice league")],
+                ),
+                User(name="robin", groups=[Group(name="titans")]),
+                User(name="alfred"),
+            ]
+        )
+        session.commit()
+
+    for query_string, expected_count, expected_names in (
+        (b"search=justice", 1, ["batman"]),
+        (b"search=titans", 1, ["robin"]),
+        (b"search=alfred", 1, ["alfred"]),
+    ):
+        pagination = await UserAdmin().list(_list_request(query_string))
+        assert pagination.count == expected_count
+        assert [row.name for row in pagination.rows] == expected_names
+
+
+async def test_to_many_sort_keeps_parents_without_children_once() -> None:
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+        column_sortable_list = [User.id, "addresses.name"]
+
+    admin.add_view(UserAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                User(
+                    name="batman",
+                    addresses=[Address(name="home"), Address(name="office")],
+                ),
+                User(name="robin", addresses=[Address(name="tower")]),
+                User(name="alfred"),
+            ]
+        )
+        session.commit()
+
+    # ASC sorts by each user's smallest address, DESC by the largest.
+    for query_string, expected in (
+        (b"sortBy=addresses.name", ["batman", "robin"]),
+        (b"sortBy=addresses.name&sort=desc", ["robin", "batman"]),
+    ):
+        pagination = await UserAdmin().list(_list_request(query_string))
+        names = [row.name for row in pagination.rows]
+        assert pagination.count == 3
+        assert sorted(names) == ["alfred", "batman", "robin"]
+        assert [name for name in names if name != "alfred"] == expected
+
+
+async def test_sort_through_to_one_then_to_many_keeps_rows() -> None:
+    class AddressAdmin(ModelView, model=Address):
+        column_list = [Address.id, Address.name]
+        column_sortable_list = ["user.groups.name"]
+
+    admin.add_view(AddressAdmin)
+
+    with session_maker() as session:
+        session.add_all(
+            [
+                Address(
+                    name="home",
+                    user=User(name="batman", groups=[Group(name="b"), Group(name="c")]),
+                ),
+                Address(
+                    name="office", user=User(name="alfred", groups=[Group(name="a")])
+                ),
+                Address(name="studio"),
+            ]
+        )
+        session.commit()
+
+    pagination = await AddressAdmin().list(_list_request(b"sortBy=user.groups.name"))
+    names = [row.name for row in pagination.rows]
+    assert pagination.count == 3
+    assert sorted(names) == ["home", "office", "studio"]
+    assert [name for name in names if name != "studio"] == ["office", "home"]
+
+
 def test_expose_decorator(client: TestClient) -> None:
     class UserAdmin(ModelView, model=User):
         @expose("/profile/{pk}")
@@ -943,3 +1448,33 @@ async def test_page_context_hook_cannot_override_core_keys() -> None:
     # The real model_view survived (its name rendered); the hook value lost.
     assert "User" in response.text
     assert "HIJACKED" not in response.text
+
+
+def test_bind_hook_passes_session_only_when_declared_by_name() -> None:
+    def untouched_wrapper(func: Any) -> Any:
+        # A decorator without functools.wraps: its signature is (*args, **kwargs).
+        async def wrapper(*args: Any, **kwargs: Any) -> Any:
+            return await func(*args, **kwargs)
+
+        return wrapper
+
+    class LegacyUserAdmin(ModelView, model=User):
+        async def on_model_change(self, data, model, is_created, request) -> None: ...
+
+        @untouched_wrapper
+        async def on_model_delete(self, model, request) -> None: ...
+
+    class SessionUserAdmin(ModelView, model=User):
+        async def on_model_delete(self, model, request, *, session=None) -> None: ...
+
+    session = object()
+    legacy = LegacyUserAdmin()
+    assert legacy._bind_hook("on_model_change", session) == legacy.on_model_change  # type: ignore[arg-type]
+    # ``**kwargs`` alone is not treated as accepting ``session``.
+    assert legacy._bind_hook("on_model_delete", session) == legacy.on_model_delete  # type: ignore[arg-type]
+
+    bound = SessionUserAdmin()._bind_hook("on_model_delete", session)  # type: ignore[arg-type]
+    assert bound.keywords == {"session": session}  # type: ignore[attr-defined]
+    # The default hooks declare ``session``.
+    bound = legacy._bind_hook("after_model_change", session)  # type: ignore[arg-type]
+    assert bound.keywords == {"session": session}  # type: ignore[attr-defined]

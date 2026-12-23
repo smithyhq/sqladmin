@@ -414,9 +414,18 @@ The forms are based on `WTForms` package and include the following options:
 - `form_ajax_refs`: Use Ajax with Select2 for loading relationship models async. This is use ful when the related model has a lot of records.
 - `form_converter`: Allow adding custom converters to support additional column types.
 - `form_edit_query`: A method with the signature of `(request) -> stmt` which can customize the edit form data.
-- `form_rules`: List of form rules to manage rendering and behaviour of form.
-- `form_create_rules`: List of form rules to manage rendering and behaviour of form in create page.
-- `form_edit_rules`: List of form rules to manage rendering and behaviour of form in edit page.
+- `form_rules`: Shared list of model fields controlling visibility and order in both create and edit forms. When non-empty, takes precedence over `form_create_rules` and `form_edit_rules`.
+- `form_create_rules`: List of model fields controlling visibility and order in the create form. Ignored when `form_rules` is non-empty.
+- `form_edit_rules`: List of model fields controlling visibility and order in the edit form. Ignored when `form_rules` is non-empty.
+
+Form rules accept model field names as strings or SQLAlchemy attributes
+(`User.name`). Their order determines the rendering order. Fields must also be
+part of the form columns, i.e. included in `form_columns` if set and not
+excluded by `form_excluded_columns`. Unknown names are ignored, duplicate names
+render a field once, and empty rules preserve the existing default ordering,
+determined by `form_columns` when configured, otherwise by the model's default
+field order. If none of the configured rules match an eligible field, an
+`ImproperlyConfigured` error is raised when the view is initialized.
 
 !!! example
 
@@ -647,6 +656,61 @@ There are four methods you can override to achieve this:
 
 By default these methods do nothing.
 
+### Using the database session in hooks
+
+Each hook can also take a `session` keyword argument. It is the SQLAlchemy
+session that sqladmin uses for the change. It is only passed to hooks that
+declare a parameter named `session`, so existing overrides keep working.
+
+- In `on_model_change` and `on_model_delete` the session has not been committed
+  yet. Writes made through it are committed in the same transaction as the
+  main change.
+- `after_model_change` and `after_model_delete` run after the commit. Writes
+  made there need their own `commit()` and are not atomic with the main change.
+
+Use this session rather than opening a new one from `session_maker`. Objects
+that are already loaded in this session, such as `model` or its relationships,
+cannot be changed from a different session. On create, `model` is added to the
+session only after `on_model_change` returns.
+
+The session type depends on the engine:
+
+- With an async engine it is an `AsyncSession`, so queries are awaited:
+  `await session.execute(...)`.
+- With a sync engine it is a plain `Session`, called without `await`:
+  `session.execute(...)`.
+
+!!! warning
+
+    With a sync engine the hooks are still `async def` and run on the event
+    loop thread. Any I/O through the sync session inside a hook (a query, a
+    `flush()`, or the `commit()` in `after_*` hooks) blocks the event loop
+    while it runs. Keep that work short.
+
+!!! example
+
+    ```python
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
+
+
+    class UserAdmin(ModelView, model=User):
+        async def on_model_change(
+            self,
+            data,
+            model,
+            is_created,
+            request,
+            session: Session | AsyncSession | None = None,
+        ):
+            # sqladmin always passes the session (an AsyncSession with an async
+            # engine), so this never fires; it narrows the type for mypy.
+            # With a sync engine, assert isinstance(session, Session) instead.
+            assert isinstance(session, AsyncSession)
+            # Same transaction as the create/update of `model`
+            session.add(AuditLog(action="change", user_name=data["name"]))
+    ```
+
 ### Controlling the response with `after_model_change`
 
 `after_model_change` can optionally return a value to control the HTTP response
@@ -674,6 +738,59 @@ after a successful create or edit:
     cookbook for a practical example of returning a custom `Response` to show a
     secret on the create page after generating a token.
 
+### Rejecting a save with `ModelValidationError`
+
+Raise `sqladmin.ModelValidationError` from `on_model_change` to stop a
+create or edit and show messages on the form. The form is shown again with the
+submitted values and status 400, and nothing is saved.
+
+- Positional arguments are form-level messages, shown above the form, one per line.
+- Keyword arguments map a model attribute name to a message shown under that field.
+  When only field messages are given, a short "Please correct the errors below."
+  is shown above the form.
+  A name that matches no form field is shown above the form as `name: message`.
+- With no arguments, a generic `Validation error` is shown.
+
+!!! example
+
+    ```python
+    from sqladmin import ModelValidationError, ModelView
+
+
+    class UserAdmin(ModelView, model=User):
+        async def on_model_change(self, data, model, is_created, request):
+            # Field-level: shown under the "email" field
+            if not data["email"].endswith("@example.com"):
+                raise ModelValidationError(email="Use your company address.")
+
+            # Form-level: shown above the form
+            if data["start"] > data["end"]:
+                raise ModelValidationError("Start must be before end.")
+
+            # Both at once
+            if data["name"] == "admin":
+                raise ModelValidationError(
+                    "This user cannot be saved.", name="This name is reserved."
+                )
+
+            # Bare: shows "Validation error"
+            if data.get("locked"):
+                raise ModelValidationError()
+    ```
+
+!!! warning
+
+    Raise it from `on_model_change` only. `after_model_change` runs after the
+    database commit, so raising it there is treated as a programming error: it
+    is re-raised as `ImproperlyConfigured` and the request fails with a server
+    error. The change is not rolled back.
+
+!!! note
+
+    This is not `wtforms.ValidationError`, which is for form field validators.
+    Raising the WTForms one from `on_model_change` shows only a generic error
+    with no field mapping.
+
 ## Custom Action
 
 To add custom action on models to the Admin, you can use the `action` decorator.
@@ -691,13 +808,12 @@ To add custom action on models to the Admin, you can use the `action` decorator.
             confirmation_message="Are you sure?",
             add_in_detail=True,
             add_in_list=True,
+            method="POST",
         )
         async def approve_users(self, request: Request):
             pks = request.query_params.get("pks", "").split(",")
-            if pks:
-                for pk in pks:
-                    model: User = await self.get_object_for_edit(pk)
-                    ...
+            for pk in pks:
+                ...
 
             referer = request.headers.get("Referer")
             Flash.success(request, "Users approved successfully")
@@ -716,6 +832,19 @@ The available options for `action` are:
 - `add_in_list`: A boolean indicating if this action should be available in list page.
 - `add_in_detail`: A boolean indicating if this action should be available in detail page.
 - `confirmation_message`: A string message that if defined, will open a modal to ask for confirmation before calling the action method.
+- `method`: The HTTP method of the action: `"GET"` (default) or `"POST"`. The selected PKs are passed in the `pks` query parameter for both methods.
+
+!!! warning
+
+    Use `"POST"` for actions that change data. A `GET` action can be triggered by a link on another site (CSRF).
+
+    This protection relies on the session cookie being `SameSite=Lax` or `Strict` (the Starlette `SessionMiddleware` default). SQLAdmin does not add a CSRF token, so it does not protect apps that use `SameSite=None` cookies or requests from sibling subdomains.
+
+Redirects from `POST` actions are sent as `303 See Other`, so the browser loads the target page with `GET`.
+
+!!! note
+
+    If you have copied `list.html`, `details.html` or the action confirmation modals into your own templates, update the copies before you use `"POST"` actions. An older copy still sends `GET`, and the action answers with `405 Method Not Allowed`. The list page needs the `data-action-method` attribute on the action links, and the details page needs a `<form method="post">` in place of the link. Both pages must also pass `method` to the confirmation modal that they include.
 
 ### Toast Notifications
 

@@ -56,6 +56,7 @@ from the admin itself.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -102,8 +103,11 @@ from sqladmin.i18n import gettext, lazy_gettext
 from sqladmin.models import ModelView
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
     from sqlalchemy.sql import Select
 
+    from sqladmin._types import MODEL_ATTR
     from sqladmin.application import BaseAdmin
 
 __all__ = [
@@ -557,7 +561,9 @@ class GroupAdmin(ModelView):
             getattr(self.model, self.accesses_attr),
         ]
 
-    async def scaffold_form(self, rules: list[str] | None = None) -> type[Form]:
+    async def scaffold_form(
+        self, rules: Sequence[MODEL_ATTR] | None = None
+    ) -> type[Form]:
         base_form = await super().scaffold_form(rules)
         return type(
             "GroupPermissionForm",
@@ -589,9 +595,14 @@ class GroupAdmin(ModelView):
     # Persistence ---------------------------------------------------------
 
     async def on_model_change(
-        self, data: dict, model: Any, is_created: bool, request: Request
+        self,
+        data: dict,
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
     ) -> None:
-        await super().on_model_change(data, model, is_created, request)
+        await super().on_model_change(data, model, is_created, request, session=session)
 
         if _PERMISSIONS_FIELD not in data:
             return
@@ -638,14 +649,21 @@ class GroupAdmin(ModelView):
         )
 
     async def after_model_change(
-        self, data: dict, model: Any, is_created: bool, request: Request
+        self,
+        data: dict,
+        model: Any,
+        is_created: bool,
+        request: Request,
+        session: Session | AsyncSession | None = None,
     ) -> Response | None:
         saved = getattr(request.state, _SAVED_PERMISSIONS_ATTR, None)
         if saved is not None:
             delattr(request.state, _SAVED_PERMISSIONS_ATTR)
             # ``data`` is the dict the audit entry is built from.
             data[_PERMISSIONS_FIELD] = saved
-        return await super().after_model_change(data, model, is_created, request)
+        return await super().after_model_change(
+            data, model, is_created, request, session=session
+        )
 
     def can_grant(self, request: Request, identity: str, action: str) -> bool:
         """Return whether the current user may give ``(identity, action)`` to a group.

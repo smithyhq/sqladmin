@@ -3,12 +3,14 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import AsyncGenerator, Callable
+from contextlib import nullcontext
 from typing import Any, NamedTuple
 
 import anyio
 from sqlalchemy import func as sa_func
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import select
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 from starlette import status
@@ -163,18 +165,20 @@ async def validate_foreign_key_values(
     mapper = sa_inspect(model_view.model)
     foreign_key_errors: dict[str, list[str]] = {}
 
-    for column in mapper.columns:
+    # Iterate by mapped attribute key: ``row_data`` is keyed by attribute
+    # names, which can differ from ``column.key`` (the database column name).
+    for attr_key, column in mapper.columns.items():
         if not column.foreign_keys:
             continue
 
-        value = row_data.get(column.key)
+        value = row_data.get(attr_key)
         if value in (None, ""):
             continue
 
         for foreign_key in column.foreign_keys:
             target_column = foreign_key.column
             cache_key = (
-                column.key,
+                attr_key,
                 str(value),
                 foreign_key.target_fullname,
             )
@@ -185,14 +189,14 @@ async def validate_foreign_key_values(
                     model_view=model_view,
                     target_column=target_column,
                     value=value,
-                    column_key=column.key,
+                    column_key=attr_key,
                     target_fullname=foreign_key.target_fullname,
                 )
                 fk_error_cache[cache_key] = error_message or ""
                 cached_error = fk_error_cache[cache_key]
 
             if cached_error:
-                foreign_key_errors.setdefault(column.key, []).append(cached_error)
+                foreign_key_errors.setdefault(attr_key, []).append(cached_error)
 
     return foreign_key_errors
 
@@ -232,15 +236,57 @@ async def foreign_key_error_message(
     return f"Referenced value does not exist for {target_fullname}."
 
 
+def sqlite_needs_explicit_begin(connection: Connection) -> bool:
+    """Return whether SAVEPOINTs on this connection would run without a BEGIN.
+
+    In its default (legacy) transaction mode, sqlite3 only emits BEGIN before
+    DML, never before SAVEPOINT. A SAVEPOINT outside a transaction opens one of
+    its own, so RELEASE commits the row and a later rollback() cannot undo it.
+    """
+    if connection.dialect.name != "sqlite":
+        return False
+    # Imported lazily so `import sqladmin` works on Python builds without sqlite3.
+    import sqlite3
+
+    driver_connection = connection.connection.driver_connection
+    legacy = getattr(sqlite3, "LEGACY_TRANSACTION_CONTROL", -1)
+    if getattr(driver_connection, "autocommit", legacy) != legacy:
+        # Python 3.12+ autocommit=False: sqlite3 keeps a transaction open itself.
+        # autocommit=True: commit()/rollback() are no-ops, so an explicit BEGIN
+        # would never be committed; atomic imports aren't possible there.
+        return False
+    return getattr(driver_connection, "in_transaction", True) is False
+
+
+async def begin_import_transaction_async(
+    session: AsyncSession, model_view: ModelView
+) -> None:
+    connection = await session.connection(bind_arguments={"mapper": model_view.model})
+    if await connection.run_sync(sqlite_needs_explicit_begin):
+        await connection.exec_driver_sql("BEGIN")
+
+
+def begin_import_transaction_sync(session: Session, model_view: ModelView) -> None:
+    connection = session.connection(bind_arguments={"mapper": model_view.model})
+    if sqlite_needs_explicit_begin(connection):
+        connection.exec_driver_sql("BEGIN")
+
+
 async def persist_import_row_async(
     query: Query,
     session: AsyncSession,
     model_view: ModelView,
     request: Request,
     row_entry: dict[str, Any],
+    use_savepoint: bool = True,
 ) -> Any:
     row = row_entry["model"]
-    async with session.begin_nested():
+    # Strict mode skips per-row savepoints: any failure rolls back the whole
+    # import, so each row is flushed straight into the outer transaction.
+    # Both modes rely on begin_import_transaction_*() having opened that outer
+    # transaction: pysqlite emits no BEGIN before a SAVEPOINT (RELEASE would
+    # commit the row), and none at all in autocommit mode.
+    async with session.begin_nested() if use_savepoint else nullcontext():
         obj = query._get_model_object(row)
         await model_view.on_import_row(row, obj, request)
         obj = await query._set_attributes_async(session, obj, row)
@@ -255,9 +301,11 @@ def persist_import_row_sync(
     model_view: ModelView,
     request: Request,
     row_entry: dict[str, Any],
+    use_savepoint: bool = True,
 ) -> Any:
     row = row_entry["model"]
-    with session.begin_nested():
+    # See persist_import_row_async() for why strict mode skips the savepoint.
+    with session.begin_nested() if use_savepoint else nullcontext():
         obj = query._get_model_object(row)
         anyio.from_thread.run(model_view.on_import_row, row, obj, request)
         obj = query._set_attributes_sync(session, obj, row)
@@ -301,6 +349,7 @@ async def persist_import_models_with_count_check_async(
     try:
         async with model_view.session_maker(expire_on_commit=False) as session:
             persisted_count = 0
+            await begin_import_transaction_async(session, model_view)
 
             for row_entry in import_models:
                 line_number = int(row_entry["line"])
@@ -317,6 +366,7 @@ async def persist_import_models_with_count_check_async(
                         model_view,
                         request,
                         row_entry,
+                        use_savepoint=continue_on_error,
                     )
                     persisted_count += 1
                 except Exception as exc:
@@ -367,6 +417,7 @@ def persist_import_models_with_count_check_sync(
     try:
         with model_view.session_maker(expire_on_commit=False) as session:
             persisted_count = 0
+            begin_import_transaction_sync(session, model_view)
 
             for row_entry in import_models:
                 line_number = int(row_entry["line"])
@@ -383,6 +434,7 @@ def persist_import_models_with_count_check_sync(
                         model_view,
                         request,
                         row_entry,
+                        use_savepoint=continue_on_error,
                     )
                     persisted_count += 1
                 except Exception as exc:

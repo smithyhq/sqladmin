@@ -4,3 +4,9 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+  # Front-end libraries vendored by scripts/vendor.sh. A bump PR fails the
+  # "Vendored files" check until `make vendor` is run and its output committed.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"

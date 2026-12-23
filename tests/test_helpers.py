@@ -3,7 +3,7 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Annotated, Any
-from unittest.mock import MagicMock, PropertyMock
+from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
 from sqlalchemy import (
@@ -235,6 +235,36 @@ def test_coerce_column_value_json(column: Any, raw: str, expected: Any) -> None:
 def test_coerce_column_value_json_invalid(column: Any, raw: str, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         coerce_column_value(column, raw)
+
+
+def test_coerce_column_value_json_object_python_type() -> None:
+    """
+    get_column_python_type returns dict for JSON/JSONB even when the
+    SQLAlchemy type reports ``python_type = object`` (as SQLAlchemy 2.1 does).
+
+    Regression test for issue #1167 / fix in helpers.py: ``_get_python_type``
+    must map JSON-family types to ``dict`` so that ``coerce_column_value``
+    routes their values through ``_coerce_json`` instead of treating them as
+    plain strings.
+    """
+    # Build a mock column whose .type is a JSON instance but whose python_type
+    # property returns `object`, simulating the SQLAlchemy 2.1 behaviour.
+    # We patch JSON.python_type only for the duration of this test so that
+    # we do not permanently mutate the JSON class and affect other tests.
+    with patch.object(
+        type(JSON()),
+        "python_type",
+        new_callable=PropertyMock,
+        return_value=object,
+    ):
+        mock_col = MagicMock()
+        mock_col.type = JSON()
+        assert get_column_python_type(mock_col) is dict
+
+    # Outside the patch, coerce_column_value must still parse a JSON import
+    # string correctly (using the real JSON.python_type, which is dict on
+    # SA 2.0 and object on SA 2.1 — both are handled by the fix).
+    assert coerce_column_value(Document.meta, '{"key": "value"}') == {"key": "value"}
 
 
 @pytest.mark.parametrize("column", [Document.tags, Document.tags_pg])

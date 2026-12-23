@@ -267,6 +267,7 @@ def test_coerce_column_value_json_object_python_type() -> None:
     assert coerce_column_value(Document.meta, '{"key": "value"}') == {"key": "value"}
 
 
+@pytest.mark.parametrize("column", [Document.tags, Document.tags_pg])
 def test_coerce_column_value_array(column: Any) -> None:
     assert coerce_column_value(column, '["a", "b"]') == ["a", "b"]
     assert coerce_column_value(column, "[]") == []

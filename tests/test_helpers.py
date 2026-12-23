@@ -237,7 +237,26 @@ def test_coerce_column_value_json_invalid(column: Any, raw: str, message: str) -
         coerce_column_value(column, raw)
 
 
-@pytest.mark.parametrize("column", [Document.tags, Document.tags_pg])
+def test_coerce_column_value_json_object_python_type() -> None:
+    """
+    get_column_python_type returns dict for JSON/JSONB even when the
+    SQLAlchemy type reports ``python_type = object`` (as SQLAlchemy 2.1 does).
+
+    Regression test for issue #1167 / fix in helpers.py: ``_get_python_type``
+    must map JSON-family types to ``dict`` so that ``coerce_column_value``
+    routes their values through ``_coerce_json`` instead of treating them as
+    plain strings.
+    """
+    mock_col = MagicMock()
+    mock_col.type = JSON()
+    # Simulate SA 2.1 behavior where JSON.python_type raises or returns object.
+    type(mock_col.type).python_type = PropertyMock(return_value=object)
+    assert get_column_python_type(mock_col) is dict
+    # coerce_column_value must still parse a JSON import string correctly.
+    assert coerce_column_value(Document.meta, '{"key": "value"}') == {"key": "value"}
+
+
+
 def test_coerce_column_value_array(column: Any) -> None:
     assert coerce_column_value(column, '["a", "b"]') == ["a", "b"]
     assert coerce_column_value(column, "[]") == []

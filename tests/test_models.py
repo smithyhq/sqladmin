@@ -130,6 +130,16 @@ class Shipment(Base):
     destination_address = relationship("Address", foreign_keys=[destination_address_id])
 
 
+class Category(Base):
+    __tablename__ = "categories"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    parent_id = Column(Integer, ForeignKey("categories.id"))
+
+    parent = relationship("Category", remote_side=[id])
+
+
 class ReservedName(Base):
     __tablename__ = "reserved_names"
 
@@ -1277,6 +1287,94 @@ async def test_to_one_sort_and_search_on_same_path() -> None:
     stmt = AddressAdmin().sort_query(select(Address), request)
     stmt = AddressAdmin().search_query(stmt, "bat")
     assert str(stmt).count("JOIN") == 1
+
+
+async def test_two_fks_to_same_model_sort_and_search() -> None:
+    class ShipmentAdmin(ModelView, model=Shipment):
+        column_searchable_list = ["origin_address.name", "destination_address.name"]
+        column_sortable_list = ["origin_address.name", "destination_address.name"]
+
+    admin.add_view(ShipmentAdmin)
+
+    with session_maker() as session:
+        london = Address(name="london")
+        paris = Address(name="paris")
+        rome = Address(name="rome")
+        session.add_all(
+            [
+                Shipment(id=1, origin_address=london, destination_address=rome),
+                Shipment(id=2, origin_address=rome, destination_address=paris),
+                Shipment(id=3, origin_address=paris, destination_address=london),
+                Shipment(id=4, origin_address=paris),
+            ]
+        )
+        session.commit()
+
+    view = ShipmentAdmin()
+    for query_string, expected in (
+        # Either address can match, and each one is compared on its own.
+        (b"search=rome", [1, 2]),
+        (b"search=london&sortBy=destination_address.name", [3, 1]),
+        (b"search=london&sortBy=origin_address.name", [1, 3]),
+        (b"search=paris&sortBy=origin_address.name&sort=desc", [2, 3, 4]),
+    ):
+        pagination = await view.list(_list_request(query_string))
+        ids = [row.id for row in pagination.rows]
+        assert pagination.count == len(expected)
+        assert sorted(ids) == sorted(expected)
+        if b"sortBy" in query_string:
+            assert ids[0] == expected[0]
+
+    # The sorted column is searched too, so its join is not repeated.
+    request = _list_request(b"sortBy=destination_address.name")
+    stmt = view.sort_query(select(Shipment), request)
+    stmt = view.search_query(stmt, "rome")
+    assert str(stmt).count("JOIN") == 2
+
+
+async def test_self_referential_sort_and_search() -> None:
+    class CategoryAdmin(ModelView, model=Category):
+        column_searchable_list = ["parent.name", "parent.parent.name"]
+        column_sortable_list = ["parent.name", "parent.parent.name"]
+
+    admin.add_view(CategoryAdmin)
+
+    with session_maker() as session:
+        food = Category(name="food")
+        fruit = Category(name="fruit", parent=food)
+        bread = Category(name="bread", parent=food)
+        apple = Category(name="apple", parent=fruit)
+        session.add_all([food, fruit, bread, apple])
+        session.commit()
+
+    view = CategoryAdmin()
+    for query_string, expected in (
+        # Matches the parent's name, not the category's own.
+        (b"search=fruit", ["apple"]),
+        # Matches the parent for two rows and the grandparent for the third.
+        (b"search=food", ["apple", "bread", "fruit"]),
+        (b"search=food&sortBy=parent.name", ["apple", "bread", "fruit"]),
+        # Categories without a parent are kept.
+        (b"sortBy=parent.name", ["apple", "bread", "food", "fruit"]),
+        (b"sortBy=parent.parent.name", ["apple", "bread", "food", "fruit"]),
+    ):
+        pagination = await view.list(_list_request(query_string))
+        assert pagination.count == len(expected)
+        assert sorted(row.name for row in pagination.rows) == expected
+
+    # "food" sorts before "fruit", so apple comes last among those with a parent.
+    pagination = await view.list(_list_request(b"sortBy=parent.name"))
+    names = [row.name for row in pagination.rows if row.parent_id]
+    assert names[-1] == "apple"
+
+
+def test_join_paths_ignore_unknown_relationship_of_another_field() -> None:
+    class AddressAdmin(ModelView, model=Address):
+        column_sortable_list = ["missing.name", "user.name"]
+
+    request = _list_request(b"sortBy=user.name")
+    stmt = AddressAdmin().sort_query(select(Address), request)
+    assert "ORDER BY users.name ASC" in str(stmt)
 
 
 async def test_many_to_many_search_does_not_duplicate_parent_rows() -> None:

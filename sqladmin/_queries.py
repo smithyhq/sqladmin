@@ -206,7 +206,7 @@ class Query:
     def _update_sync(self, pk: Any, data: dict[str, Any], request: Request) -> Any:
         stmt = self._get_update_stmt(pk)
 
-        with self.model_view.session_maker(expire_on_commit=False) as session:
+        with self.model_view._get_session_maker()(expire_on_commit=False) as session:
             obj = session.execute(stmt).scalars().first()
             anyio.from_thread.run(
                 self.model_view._bind_hook("on_model_change", session),
@@ -225,7 +225,9 @@ class Query:
     ) -> Any:
         stmt = self._get_update_stmt(pk)
 
-        async with self.model_view.session_maker(expire_on_commit=False) as session:
+        async with self.model_view._get_session_maker()(
+            expire_on_commit=False
+        ) as session:
             result = await session.execute(stmt)
             obj = result.scalars().first()
             await self.model_view._bind_hook("on_model_change", session)(
@@ -244,7 +246,7 @@ class Query:
         return stmt.where(*conditions)
 
     def _delete_sync(self, pk: str, request: Request) -> None:
-        with self.model_view.session_maker() as session:
+        with self.model_view._get_session_maker()() as session:
             obj = session.execute(self._get_delete_stmt(pk)).scalar_one_or_none()
             anyio.from_thread.run(
                 self.model_view._bind_hook("on_model_delete", session),
@@ -260,7 +262,7 @@ class Query:
             )
 
     async def _delete_async(self, pk: str, request: Request) -> None:
-        async with self.model_view.session_maker() as session:
+        async with self.model_view._get_session_maker()() as session:
             result = await session.execute(self._get_delete_stmt(pk))
             obj = result.scalars().first()
             await self.model_view._bind_hook("on_model_delete", session)(obj, request)
@@ -285,7 +287,7 @@ class Query:
     def _insert_sync(self, data: dict[str, Any], request: Request) -> Any:
         obj = self._get_model_object(data)
 
-        with self.model_view.session_maker(expire_on_commit=False) as session:
+        with self.model_view._get_session_maker()(expire_on_commit=False) as session:
             anyio.from_thread.run(
                 self.model_view._bind_hook("on_model_change", session),
                 data,
@@ -302,7 +304,9 @@ class Query:
     async def _insert_async(self, data: dict[str, Any], request: Request) -> Any:
         obj = self._get_model_object(data)
 
-        async with self.model_view.session_maker(expire_on_commit=False) as session:
+        async with self.model_view._get_session_maker()(
+            expire_on_commit=False
+        ) as session:
             await self.model_view._bind_hook("on_model_change", session)(
                 data, obj, True, request
             )

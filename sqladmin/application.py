@@ -188,7 +188,9 @@ class BaseAdmin:
         self.authorization_backend = (
             authorization_backend or AllowAllAuthorizationBackend()
         )
-        self.engine = engine
+        self.engine: ENGINE_TYPE | None = None
+        self.session_maker: SESSION_MAKER | None = None
+        self.is_async: bool = False
         self.base_url = base_url
         self.templates_dir = templates_dir
         self.title = title
@@ -206,18 +208,9 @@ class BaseAdmin:
                 stacklevel=3,
             )
 
-        if session_maker:
-            self.session_maker = session_maker
-        elif isinstance(self.engine, Engine):
-            self.session_maker = sessionmaker(bind=self.engine, class_=Session)
-        else:
-            self.session_maker = async_sessionmaker(
-                bind=self.engine,
-                class_=AsyncSession,
-            )
-
-        self.session_maker.configure(autoflush=False, autocommit=False)
-        self.is_async = is_async_session_maker(self.session_maker)
+        self._views: list[BaseView | ModelView] = []
+        if engine is not None or session_maker is not None:
+            self.bind(engine=engine, session_maker=session_maker)
 
         middlewares = list(middlewares or [])
         self.authentication_backend = authentication_backend
@@ -236,7 +229,6 @@ class BaseAdmin:
 
         self.admin = Starlette(middleware=middlewares)
         self.templates = self.init_templating_engine()
-        self._views: list[BaseView | ModelView] = []
         self._menu = Menu()
 
     def init_templating_engine(self) -> Jinja2Templates:
@@ -376,6 +368,43 @@ class BaseAdmin:
                 include_in_schema=getattr(func, "_include_in_schema"),
             )
 
+    def bind(
+        self,
+        engine: ENGINE_TYPE | None = None,
+        session_maker: SESSION_MAKER | None = None,
+    ) -> None:
+        """Attach a SQLAlchemy engine or sessionmaker after Admin initialization.
+
+        Useful when the engine or sessionmaker is created inside a Starlette or
+        FastAPI ``lifespan`` handler. Already-registered ``ModelView`` classes
+        are updated automatically.
+        """
+
+        if engine is None and session_maker is None:
+            raise ImproperlyConfigured(
+                "Either 'engine' or 'session_maker' must be provided."
+            )
+
+        self.engine = engine
+        if session_maker is not None:
+            resolved_session_maker: SESSION_MAKER = session_maker
+        elif isinstance(self.engine, Engine):
+            resolved_session_maker = sessionmaker(bind=self.engine, class_=Session)
+        else:
+            resolved_session_maker = async_sessionmaker(
+                bind=self.engine,
+                class_=AsyncSession,
+            )
+
+        resolved_session_maker.configure(autoflush=False, autocommit=False)
+        self.session_maker = resolved_session_maker
+        self.is_async = is_async_session_maker(resolved_session_maker)
+
+        for view in self._views:
+            if isinstance(view, ModelView):
+                type(view).session_maker = self.session_maker
+                type(view).is_async = self.is_async
+
     def add_model_view(self, view: type[ModelView]) -> None:
         """Add ModelView to the Admin.
 
@@ -391,9 +420,13 @@ class BaseAdmin:
         """
 
         view._admin_ref = self
-        # Set database engine from Admin instance
-        view.session_maker = self.session_maker
-        view.is_async = self.is_async
+        # Set database engine from Admin instance (may be bound later via bind())
+        if self.session_maker is not None:
+            view.session_maker = self.session_maker
+            view.is_async = self.is_async
+        else:
+            view.session_maker = None
+            view.is_async = False
         view.ajax_lookup_url = urljoin(
             self.base_url + "/", f"{view.identity}/ajax/lookup"
         )

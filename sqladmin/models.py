@@ -314,7 +314,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
     # Internals
     pk_columns: ClassVar[tuple[Column]]
     pk_attr_names: ClassVar[tuple[str, ...]]
-    session_maker: ClassVar[SESSION_MAKER]
+    session_maker: ClassVar[SESSION_MAKER | None] = None
     is_async: ClassVar[bool] = False
     is_model: ClassVar[bool] = True
     ajax_lookup_url: ClassVar[str] = ""
@@ -994,27 +994,36 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
                 self.column_type_formatters_detail.copy()
             )
 
+    def _get_session_maker(self) -> SESSION_MAKER:
+        if self.session_maker is None:
+            raise ImproperlyConfigured(
+                "No engine or session_maker configured. "
+                "Pass one to Admin(...) or call admin.bind(...) "
+                "before handling requests."
+            )
+        return self.session_maker
+
     def _run_arbitrary_query_sync(self, stmt: ClauseElement) -> Any:
-        with self.session_maker(expire_on_commit=False) as session:
+        with self._get_session_maker()(expire_on_commit=False) as session:
             result = session.execute(stmt)
             return result.all()
 
     async def _run_arbitrary_query(self, stmt: ClauseElement) -> Any:
         if self.is_async:
-            async with self.session_maker(expire_on_commit=False) as session:
+            async with self._get_session_maker()(expire_on_commit=False) as session:
                 result = await session.execute(stmt)
                 return result.all()
         else:
             return await anyio.to_thread.run_sync(self._run_arbitrary_query_sync, stmt)
 
     def _run_query_sync(self, stmt: ClauseElement) -> Any:
-        with self.session_maker(expire_on_commit=False) as session:
+        with self._get_session_maker()(expire_on_commit=False) as session:
             result = session.execute(stmt)
             return result.scalars().unique().all()
 
     async def _run_query(self, stmt: ClauseElement) -> Any:
         if self.is_async:
-            async with self.session_maker(expire_on_commit=False) as session:
+            async with self._get_session_maker()(expire_on_commit=False) as session:
                 result = await session.execute(stmt)
                 return result.scalars().unique().all()
         else:
@@ -1387,12 +1396,13 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         return obj
 
     async def _lazyload_prop(self, obj: Any, prop: str) -> Any:
+        session_maker = self._get_session_maker()
         if self.is_async:
-            async with self.session_maker() as session:
+            async with session_maker() as session:
                 session.add(obj)
                 return await session.run_sync(lambda sess: getattr(obj, prop))
         else:
-            with self.session_maker() as session:
+            with session_maker() as session:
                 session.add(obj)
                 return await anyio.to_thread.run_sync(lambda: getattr(obj, prop))
 
@@ -1803,7 +1813,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
 
         form = await get_model_form(
             model=self.model,
-            session_maker=self.session_maker,
+            session_maker=self._get_session_maker(),
             only=only,
             column_labels=self._column_labels,
             form_args=self.form_args,

@@ -220,12 +220,12 @@ async def foreign_key_error_message(
     )
 
     if model_view.is_async:
-        async with model_view.session_maker(expire_on_commit=False) as session:
+        async with model_view._get_session_maker()(expire_on_commit=False) as session:
             count = int(await session.scalar(stmt) or 0)
     else:
 
         def run_sync() -> int:
-            with model_view.session_maker(expire_on_commit=False) as session:
+            with model_view._get_session_maker()(expire_on_commit=False) as session:
                 return int(session.execute(stmt).scalar_one() or 0)
 
         count = await anyio.to_thread.run_sync(run_sync)
@@ -347,7 +347,7 @@ async def persist_import_models_with_count_check_async(
     failed_rows: list[dict[str, Any]] = []
     session: AsyncSession
     try:
-        async with model_view.session_maker(expire_on_commit=False) as session:
+        async with model_view._get_session_maker()(expire_on_commit=False) as session:
             persisted_count = 0
             await begin_import_transaction_async(session, model_view)
 
@@ -415,7 +415,7 @@ def persist_import_models_with_count_check_sync(
     failed_rows: list[dict[str, Any]] = []
     session: Session
     try:
-        with model_view.session_maker(expire_on_commit=False) as session:
+        with model_view._get_session_maker()(expire_on_commit=False) as session:
             persisted_count = 0
             begin_import_transaction_sync(session, model_view)
 

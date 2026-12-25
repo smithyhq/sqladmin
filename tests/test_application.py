@@ -1,7 +1,9 @@
-from collections.abc import Generator
+from collections.abc import AsyncGenerator, Generator
+from contextlib import asynccontextmanager
 
 import pytest
 from sqlalchemy import Column, Integer, String
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base, sessionmaker
 from starlette.applications import Starlette
 from starlette.datastructures import MutableHeaders
@@ -15,7 +17,9 @@ from starlette.testclient import TestClient
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from sqladmin import Admin, ModelView
+from sqladmin.exceptions import ImproperlyConfigured
 from sqladmin.i18n import DEFAULT_LOCALE, gettext, set_locale
+from tests.common import async_engine
 from tests.common import sync_engine as engine
 
 Base = declarative_base()  # type: ignore
@@ -517,3 +521,137 @@ def test_delete_redirect_header_with_non_ascii_base_url() -> None:
         response.headers["HX-Redirect"]
         == "http://testserver/%E7%AE%A1%E7%90%86/user/list" + query
     )
+
+
+def test_deferred_bind_sync_engine_with_lifespan() -> None:
+    @asynccontextmanager
+    async def lifespan(app: Starlette) -> AsyncGenerator[None, None]:
+        admin.bind(engine=engine)
+        yield
+
+    app = Starlette(lifespan=lifespan)
+    admin = Admin(app=app)
+
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+
+    admin.add_view(UserAdmin)
+    assert admin.session_maker is None
+    assert UserAdmin.session_maker is None
+
+    with session_maker() as session:
+        session.add(User(name="DeferredSync"))
+        session.commit()
+
+    with TestClient(app) as client:
+        response = client.get("/admin/user/list")
+
+    assert response.status_code == 200
+    assert "DeferredSync" in response.text
+    assert admin.is_async is False
+    assert UserAdmin.is_async is False
+
+
+def test_deferred_bind_sync_session_maker() -> None:
+    app = Starlette()
+    admin = Admin(app=app)
+
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+
+    admin.add_view(UserAdmin)
+    custom_sm = sessionmaker(bind=engine)
+    admin.bind(session_maker=custom_sm)
+
+    with custom_sm() as session:
+        session.add(User(name="CustomSM"))
+        session.commit()
+
+    with TestClient(app) as client:
+        response = client.get("/admin/user/list")
+
+    assert response.status_code == 200
+    assert "CustomSM" in response.text
+    assert admin.session_maker is custom_sm
+    assert UserAdmin.session_maker is custom_sm
+
+
+def test_deferred_bind_async_engine_and_session_maker() -> None:
+    @asynccontextmanager
+    async def lifespan(app: Starlette) -> AsyncGenerator[None, None]:
+        async with async_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        admin.bind(engine=async_engine)
+        yield
+        async with async_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+
+    app = Starlette(lifespan=lifespan)
+    admin = Admin(app=app)
+
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+
+    admin.add_view(UserAdmin)
+
+    with TestClient(app) as client:
+        assert admin.is_async is True
+        assert UserAdmin.is_async is True
+        response = client.get("/admin/user/list")
+        assert response.status_code == 200
+
+        async_sm = async_sessionmaker(bind=async_engine, class_=AsyncSession)
+        admin.bind(session_maker=async_sm)
+        assert admin.session_maker is async_sm
+        assert UserAdmin.session_maker is async_sm
+        response = client.get("/admin/user/list")
+        assert response.status_code == 200
+
+
+def test_deferred_bind_before_add_view() -> None:
+    app = Starlette()
+    admin = Admin(app=app)
+    admin.bind(engine=engine)
+
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+
+    admin.add_view(UserAdmin)
+
+    with session_maker() as session:
+        session.add(User(name="BoundFirst"))
+        session.commit()
+
+    with TestClient(app) as client:
+        response = client.get("/admin/user/list")
+
+    assert response.status_code == 200
+    assert "BoundFirst" in response.text
+
+
+def test_bind_without_engine_or_session_maker_raises() -> None:
+    app = Starlette()
+    admin = Admin(app=app)
+
+    with pytest.raises(
+        ImproperlyConfigured,
+        match="Either 'engine' or 'session_maker' must be provided",
+    ):
+        admin.bind()
+
+
+def test_request_before_bind_raises_improperly_configured() -> None:
+    app = Starlette()
+    admin = Admin(app=app)
+
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+
+    admin.add_view(UserAdmin)
+
+    with TestClient(app) as client:
+        with pytest.raises(
+            ImproperlyConfigured,
+            match="No engine or session_maker configured",
+        ):
+            client.get("/admin/user/list")

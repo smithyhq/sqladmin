@@ -201,7 +201,7 @@ class JSONField(fields.TextAreaField):
         if self.raw_data:
             return self.raw_data[0]
 
-        if self.data:
+        if self.data is not None:
             return str(json.dumps(self.data, ensure_ascii=False))
 
         return "{}"

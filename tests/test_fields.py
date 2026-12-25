@@ -192,6 +192,23 @@ def test_json_field() -> None:
     assert form.json.data is None
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (False, "false"),
+        (0, "0"),
+        ([], "[]"),
+        ("", '""'),
+    ],
+)
+def test_json_field_renders_falsy_values(value: object, expected: str) -> None:
+    class F(Form):
+        json = JSONField()
+
+    form = F(data={"json": value})
+    assert form.json._value() == expected
+
+
 def test_select_field() -> None:
     class F(Form):
         select = SelectField(

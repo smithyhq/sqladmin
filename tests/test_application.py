@@ -3,7 +3,12 @@ from contextlib import asynccontextmanager
 
 import pytest
 from sqlalchemy import Column, Integer, String
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import declarative_base, sessionmaker
 from starlette.applications import Starlette
 from starlette.datastructures import MutableHeaders
@@ -19,8 +24,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from sqladmin import Admin, ModelView
 from sqladmin.exceptions import ImproperlyConfigured
 from sqladmin.i18n import DEFAULT_LOCALE, gettext, set_locale
-from tests.common import async_engine
 from tests.common import sync_engine as engine
+from tests.common import test_database_uri_async
 
 Base = declarative_base()  # type: ignore
 session_maker = sessionmaker(bind=engine)
@@ -577,14 +582,17 @@ def test_deferred_bind_sync_session_maker() -> None:
 
 
 def test_deferred_bind_async_engine_and_session_maker() -> None:
+    holder: dict[str, AsyncEngine] = {}
+
     @asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncGenerator[None, None]:
-        async with async_engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-        admin.bind(engine=async_engine)
-        yield
-        async with async_engine.begin() as conn:
-            await conn.run_sync(Base.metadata.drop_all)
+        local_async_engine = create_async_engine(test_database_uri_async)
+        holder["engine"] = local_async_engine
+        admin.bind(engine=local_async_engine)
+        try:
+            yield
+        finally:
+            await local_async_engine.dispose()
 
     app = Starlette(lifespan=lifespan)
     admin = Admin(app=app)
@@ -600,7 +608,7 @@ def test_deferred_bind_async_engine_and_session_maker() -> None:
         response = client.get("/admin/user/list")
         assert response.status_code == 200
 
-        async_sm = async_sessionmaker(bind=async_engine, class_=AsyncSession)
+        async_sm = async_sessionmaker(bind=holder["engine"], class_=AsyncSession)
         admin.bind(session_maker=async_sm)
         assert admin.session_maker is async_sm
         assert UserAdmin.session_maker is async_sm

@@ -43,6 +43,7 @@ nav:
       - Audit logging: "cookbook/audit_logging.md"
       - Working with Passwords: "cookbook/working_with_passwords.md"
       - Displaying one-time secrets: "cookbook/displaying_one_time_secrets.md"
+      - Queue a report from a POST action: "cookbook/queue_a_report.md"
   - API Reference:
       - Application: "api_reference/application.md"
       - ModelView: "api_reference/model_view.md"

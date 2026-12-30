@@ -1,10 +1,17 @@
 {# htmx requests get only the content block, see partial.html. #}
 {% extends "sqladmin/partial.html" if htmx_partial else "sqladmin/layout.html" %}
 {# The links inside get the next list from the server and swap it in with htmx.
-   A newer click cancels the one still loading. #}
+   A newer click cancels the one still loading. The sort and page links keep
+   their id in the new list, so htmx gives the focus back to the clicked one. #}
 {% set list_links %}hx-boost:inherited="true" hx-target:inherited="#list-content"
   hx-select:inherited="#list-content" hx-swap:inherited="outerHTML show:top showTarget:window"
   hx-sync:inherited="#list-content:replace"{% endset %}
+{% macro showing_items(pagination) -%}
+{{ _("Showing %(start)s to %(end)s of %(count)s items",
+start=((pagination.page - 1) * pagination.page_size) + 1,
+end=min(pagination.page * pagination.page_size, pagination.count),
+count=pagination.count) }}
+{%- endmacro %}
 {% block content %}
 {% set show_rows = can_list is not defined or can_list %}
 {% set can_delete_any = show_rows and model_view._can_delete_any(request) %}
@@ -12,6 +19,13 @@
 <div class="container-fluid">
   <div class="row">
     <div class="col-12">
+      {# A swap loads no page, so screen readers would not notice it. The swap
+         changes the text of this element in place, which they read out.
+         Before the list: the page size menu changes pagination (resize). #}
+      <div id="list-status" class="visually-hidden" role="status"
+        {%- if htmx_partial %} hx-swap-oob="innerHTML"{% endif %}>
+        {%- if htmx_partial and pagination is defined %}{{ showing_items(pagination) }}{% endif -%}
+      </div>
       {# Sort, page and page size links swap this part (see list_links below),
          which holds the other links built from the current URL, such as filters. #}
       <div class="d-flex min-w-0" id="list-content">
@@ -137,16 +151,16 @@
                     <th>
                       {% if name in model_view._sort_fields %}
                       {% if request.query_params.get("sortBy") == name and request.query_params.get("sort") == "asc" %}
-                      <a href="{{ request.url.include_query_params(sort='desc') }}"><i class="fa-solid fa-arrow-up"></i>
+                      <a id="sort-{{ name }}" href="{{ request.url.include_query_params(sort='desc') }}"><i class="fa-solid fa-arrow-up"></i>
                         {{
                         label }}</a>
                       {% elif request.query_params.get("sortBy") == name and request.query_params.get("sort") == "desc"
                       %}
-                      <a href="{{ request.url.include_query_params(sort='asc') }}"><i
+                      <a id="sort-{{ name }}" href="{{ request.url.include_query_params(sort='asc') }}"><i
                           class="fa-solid fa-arrow-down"></i> {{ label
                         }}</a>
                       {% else %}
-                      <a href="{{ request.url.include_query_params(sortBy=name, sort='asc') }}">{{ label }}</a>
+                      <a id="sort-{{ name }}" href="{{ request.url.include_query_params(sortBy=name, sort='asc') }}">{{ label }}</a>
                       {% endif %}
                       {% else %}
                       {{ label }}
@@ -226,15 +240,12 @@
             {% endblock %}
             <div class="card-footer d-flex justify-content-between align-items-center gap-2">
               <p class="m-0 text-muted">
-                {{ _("Showing %(start)s to %(end)s of %(count)s items",
-                start=((pagination.page - 1) * pagination.page_size) + 1,
-                end=min(pagination.page * pagination.page_size, pagination.count),
-                count=pagination.count) }}
+                {{ showing_items(pagination) }}
               </p>
               <ul class="pagination m-0 ms-auto" {{ list_links }}>
                 <li class="page-item {% if not pagination.has_previous %}disabled{% endif %}">
                   {% if pagination.has_previous %}
-                  <a class="page-link" href="{{ pagination.previous_page.url }}">
+                  <a class="page-link" id="page-prev" href="{{ pagination.previous_page.url }}">
                     {% else %}
                     <a class="page-link" href="#">
                       {% endif %}
@@ -244,11 +255,11 @@
                 </li>
                 {% for page_control in pagination.page_controls %}
                 <li class="page-item {% if page_control.number == pagination.page %}active{% endif %}"><a
-                    class="page-link" href="{{ page_control.url }}">{{ page_control.number }}</a></li>
+                    class="page-link" id="page-{{ page_control.number }}" href="{{ page_control.url }}">{{ page_control.number }}</a></li>
                 {% endfor %}
                 <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
                   {% if pagination.has_next %}
-                  <a class="page-link" href="{{ pagination.next_page.url }}">
+                  <a class="page-link" id="page-next" href="{{ pagination.next_page.url }}">
                     {% else %}
                     <a class="page-link" href="#">
                       {% endif %}

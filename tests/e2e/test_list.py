@@ -68,7 +68,8 @@ def test_change_the_page_size(list_page: Page) -> None:
 
     expect(list_page).to_have_url(re.compile(r"pageSize=2"))
     expect_names(list_page, ["alice", "bob"])
-    expect(list_page.get_by_text("Showing 1 to 2 of 5 items")).to_be_visible()
+    footer = list_page.get_by_role("paragraph").filter(has_text="Showing 1 to 2")
+    expect(footer).to_have_text("Showing 1 to 2 of 5 items")
 
 
 def test_go_through_the_pages(list_page: Page) -> None:
@@ -80,7 +81,8 @@ def test_go_through_the_pages(list_page: Page) -> None:
 
     pagination(list_page).get_by_role("link", name="3", exact=True).click()
     expect_names(list_page, ["broken"])
-    expect(list_page.get_by_text("Showing 5 to 5 of 5 items")).to_be_visible()
+    footer = list_page.get_by_role("paragraph").filter(has_text="Showing 5 to 5")
+    expect(footer).to_have_text("Showing 5 to 5 of 5 items")
 
     pagination(list_page).get_by_role("link", name="prev").click()
     expect_names(list_page, ["carol", "protected"])
@@ -307,3 +309,29 @@ def test_clicking_the_current_page_adds_no_history_entry(list_page: Page) -> Non
     list_page.go_back()
     expect(list_page).not_to_have_url(re.compile(r"page=2"))
     expect_names(list_page, ["alice", "bob"])
+
+
+def test_keyboard_focus_stays_on_the_clicked_link(list_page: Page) -> None:
+    set_page_size(list_page, 2)
+    expect_names(list_page, ["alice", "bob"])
+
+    next_link = pagination(list_page).get_by_role("link", name="next")
+    next_link.focus()
+    list_page.keyboard.press("Enter")
+    expect_names(list_page, ["carol", "protected"])
+    expect(next_link).to_be_focused()
+
+    name_link = list_page.get_by_role("columnheader").get_by_role("link", name="Name")
+    name_link.focus()
+    list_page.keyboard.press("Enter")
+    expect(list_page).to_have_url(re.compile(r"sortBy=name"))
+    expect(name_link).to_be_focused()
+
+
+def test_screen_readers_hear_about_a_page_change(list_page: Page) -> None:
+    set_page_size(list_page, 2)
+    expect(list_page.get_by_role("status")).to_have_text("Showing 1 to 2 of 5 items")
+
+    pagination(list_page).get_by_role("link", name="next").click()
+
+    expect(list_page.get_by_role("status")).to_have_text("Showing 3 to 4 of 5 items")

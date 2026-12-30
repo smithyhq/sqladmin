@@ -518,9 +518,101 @@ $(':input[data-role="select2-ajax"]').each(function () {
 });
 
 
-// Checkbox select
-$("#select-all").on('click', function () {
+// Checkbox select. This and the bulk delete and custom action handlers below
+// listen on the document, so they also work after the list was swapped.
+$(document).on('click', '#select-all', function () {
   $('input.select-box:checkbox').prop('checked', this.checked);
+});
+
+// The list's sort, page and page size links swap #list-content with htmx
+// (list_links in list.html).
+function isListLink(element) {
+  return element instanceof HTMLAnchorElement &&
+    element.closest('#list-content [hx-boost\\:inherited]') !== null;
+}
+
+function loadAsPage(link) {
+  window.location.href = link.href;
+}
+
+// An error page or a response without the list (such as a proxy's login page)
+// would empty the list: load the link as a normal page instead. Cancelling
+// here also keeps the URL out of the history.
+document.addEventListener('htmx:before:swap', function (event) {
+  if (!isListLink(event.target)) {
+    return;
+  }
+  var ctx = event.detail.ctx;
+  var page = new DOMParser().parseFromString(ctx.text || '', 'text/html');
+  if (ctx.response.status >= 400 || !page.getElementById('list-content')) {
+    event.preventDefault();
+    loadAsPage(event.target);
+    return;
+  }
+  // A search typed while the request ran would fire on the new, empty search
+  // box. A full page load dropped it too.
+  clearTimeout(timeout);
+  // Tooltips of the rows about to be removed.
+  document.querySelectorAll('#list-content [data-bs-toggle="tooltip"]').forEach(function (element) {
+    var tooltip = window.tabler.bootstrap.Tooltip.getInstance(element);
+    if (tooltip) {
+      tooltip.dispose();
+    }
+  });
+});
+
+// Firefox also fails a loading swap with a network error when the user leaves
+// the page, for example with an Edit link. That navigation must win.
+// (pagehide comes too late for this in Firefox.) Firefox reports that error
+// at once; a download, a mailto: link or a stopped page load also fires
+// beforeunload but keeps the page, so the flag clears again after a second.
+var leavingPage = false;
+window.addEventListener('beforeunload', function () {
+  leavingPage = true;
+  setTimeout(function () {
+    leavingPage = false;
+  }, 1000);
+});
+document.addEventListener('htmx:before:request', function (event) {
+  if (isListLink(event.target)) {
+    leavingPage = false;
+    // A sort or page click wins over a search still waiting to run.
+    clearTimeout(timeout);
+  }
+});
+
+// No response at all: the network failed.
+document.addEventListener('htmx:error', function (event) {
+  if (isListLink(event.target) && !leavingPage) {
+    loadAsPage(event.target);
+  }
+});
+
+// Tabler sets up tooltips only on page load; same delay as tabler.min.js.
+document.addEventListener('htmx:after:swap', function () {
+  document.querySelectorAll('#list-content [data-bs-toggle="tooltip"]').forEach(function (element) {
+    window.tabler.bootstrap.Tooltip.getOrCreateInstance(element, { delay: { show: 50, hide: 50 } });
+  });
+});
+
+// Like a normal link to the current URL, clicking the current page or page
+// size replaces the history entry instead of adding one.
+document.addEventListener('htmx:before:history:update', function (event) {
+  var action = event.detail.history;
+  if (isListLink(event.detail.sourceElement) &&
+      action.path === window.location.pathname + window.location.search) {
+    action.type = 'replace';
+  }
+});
+
+// The language links outside the list keep the URL of the page load: move
+// them to the URL htmx pushed, so a switch keeps the sort and page.
+document.addEventListener('htmx:after:history:update', function () {
+  document.querySelectorAll('a[data-lang]').forEach(function (link) {
+    var url = new URL(window.location.href);
+    url.searchParams.set('lang', link.dataset.lang);
+    link.href = url.href;
+  });
 });
 
 function showModal(modalId) {
@@ -533,7 +625,7 @@ function showModal(modalId) {
 }
 
 // Bulk delete
-$("#action-delete").on('click', function () {
+$(document).on('click', '#action-delete', function () {
   var pks = [];
   $('.select-box').each(function () {
     if ($(this).is(':checked')) {
@@ -565,7 +657,7 @@ function submitCustomAction(url, method) {
   form.submit();
 }
 
-$("[id^='action-custom-']").on('click', function () {
+$(document).on('click', "[id^='action-custom-']", function () {
   var pks = [];
   $('.select-box').each(function () {
     if ($(this).is(':checked')) {

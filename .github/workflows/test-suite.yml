@@ -35,9 +35,11 @@ jobs:
       - name: "Install dependencies"
         run: |
           uv sync --group e2e
-          uv run playwright install --with-deps chromium
+          uv run playwright install --with-deps chromium firefox
       - name: "Run browser tests"
-        run: uv run pytest tests/e2e --browser chromium
+        run: |
+          uv run pytest tests/e2e --browser chromium
+          uv run pytest tests/e2e/test_list.py --browser firefox
 
   tests:
     name: "Python ${{ matrix.python-version }} / SQLAlchemy ${{ matrix.sqlalchemy-version }}"

@@ -784,9 +784,18 @@ class Admin(BaseAdminView):
         if request.query_params.get("error"):
             context["error"] = request.query_params["error"]
 
-        return await self.templates.TemplateResponse(
+        # The list's sort and page links swap only #list-content, so they need
+        # only the page content. Other htmx requests, such as a boosted link
+        # or htmx's own Back handling, swap the body and need the full page.
+        context["htmx_partial"] = request.headers.get("HX-Target", "").endswith(
+            "#list-content"
+        )
+        response = await self.templates.TemplateResponse(
             request, model_view.list_template, context
         )
+        # One URL gives a full or a partial page, so caches must keep both.
+        response.headers.append("Vary", "HX-Target")
+        return response
 
     @login_required
     async def details(self, request: Request) -> Response:

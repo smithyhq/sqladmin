@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from sqlalchemy import Column, Integer, String
@@ -517,3 +518,91 @@ def test_delete_redirect_header_with_non_ascii_base_url() -> None:
         response.headers["HX-Redirect"]
         == "http://testserver/%E7%AE%A1%E7%90%86/user/list" + query
     )
+
+
+LIST_SWAP = {"HX-Request": "true", "HX-Target": "div#list-content"}
+
+
+def test_list_swap_request_gets_only_the_page_content() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine)
+
+    class UserAdmin(ModelView, model=User): ...
+
+    admin.add_view(UserAdmin)
+    client = TestClient(app)
+
+    page = client.get("/admin/user/list")
+    partial = client.get("/admin/user/list", headers=LIST_SWAP)
+
+    assert page.status_code == partial.status_code == 200
+    assert page.headers["Vary"] == partial.headers["Vary"] == "HX-Target"
+    assert "<html" in page.text
+    assert "<html" not in partial.text
+    assert 'id="navbar-menu"' not in partial.text
+    assert 'id="list-content"' in partial.text
+
+
+def test_list_links_swap_the_list() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine)
+
+    class UserAdmin(ModelView, model=User):
+        column_list = [User.id, User.name]
+        column_sortable_list = [User.name]
+
+    admin.add_view(UserAdmin)
+    client = TestClient(app)
+
+    html = client.get("/admin/user/list").text
+
+    # The sort header, the pagination and the page size menu.
+    assert html.count('hx-boost:inherited="true"') == 3
+    assert html.count('hx-target:inherited="#list-content"') == 3
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        # A boosted link from somewhere else, swapping the body.
+        {"HX-Request": "true", "HX-Target": "body"},
+        # htmx's own Back and Forward handling.
+        {"HX-Request": "true", "HX-History-Restore-Request": "true"},
+    ],
+)
+def test_other_htmx_requests_get_the_full_list_page(headers: dict[str, str]) -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine)
+
+    class UserAdmin(ModelView, model=User): ...
+
+    admin.add_view(UserAdmin)
+    client = TestClient(app)
+
+    response = client.get("/admin/user/list", headers=headers)
+
+    assert response.status_code == 200
+    assert "<html" in response.text
+
+
+def test_list_swap_request_keeps_blocks_of_an_extended_template(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "custom_list.html").write_text(
+        '{% extends "sqladmin/list.html" %}'
+        "{% block model_menu_bar %}Custom menu bar{% endblock %}"
+    )
+    app = Starlette()
+    admin = Admin(app=app, engine=engine, templates_dir=str(tmp_path))
+
+    class UserAdmin(ModelView, model=User):
+        list_template = "custom_list.html"
+
+    admin.add_view(UserAdmin)
+    client = TestClient(app)
+
+    response = client.get("/admin/user/list", headers=LIST_SWAP)
+
+    assert response.status_code == 200
+    assert "<html" not in response.text
+    assert "Custom menu bar" in response.text

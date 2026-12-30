@@ -471,6 +471,20 @@ def test_htmx_request_without_session_gets_hx_redirect(client: TestClient) -> No
     assert response.headers["HX-Redirect"] == "http://testserver/admin/login"
 
 
+def test_htmx_list_request_without_session_gets_hx_redirect(
+    client: TestClient,
+) -> None:
+    # A sort or page click on the list after the session expired.
+    response = client.get(
+        "/admin/movie/list?page=2",
+        headers={"HX-Request": "true"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 200
+    assert response.headers["HX-Redirect"] == "http://testserver/admin/login"
+
+
 def test_htmx_request_when_authenticate_returns_false() -> None:
     class FalseBackend(CustomBackend):
         async def authenticate(self, request: Request) -> bool:

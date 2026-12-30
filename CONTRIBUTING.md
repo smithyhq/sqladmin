@@ -117,6 +117,9 @@ Ready to contribute? Here's how to set up `sqladmin` for local development.
     $ make test-e2e
     ```
 
+    CI also runs the list page tests in Firefox, which you can run with
+    `make test-e2e-firefox`.
+
     These tests describe what a user sees and does, never how the page does
     it, so they keep passing when the JavaScript behind a page changes.
     Find elements by role and visible text, such as

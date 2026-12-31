@@ -6,6 +6,7 @@ import enum
 import inspect
 import io
 import json
+import math
 import os
 import re
 import unicodedata
@@ -407,10 +408,47 @@ def coerce_column_value(column: Column, value: Any, enum_by_name: bool = False) 
     if not isinstance(value, str):
         return value
 
+    if _is_pgvector_type(column.type):
+        return _coerce_vector(column, value)
+
     type_ = get_column_python_type(column)
     if inspect.isclass(type_) and issubclass(type_, (dict, list)):
         return _coerce_json(column, value, type_)
     return _coerce_scalar(type_, value, enum_by_name=enum_by_name)
+
+
+def _is_pgvector_type(sa_type: Any) -> bool:
+    # Matched by module + name, like the form converter, so pgvector stays
+    # an optional dependency of sqladmin itself.
+    type_ = type(sa_type)
+    return (
+        type_.__module__ == "pgvector.sqlalchemy.vector" and type_.__name__ == "VECTOR"
+    )
+
+
+def _coerce_vector(column: Column, value: str) -> list[float]:
+    # Same strictness as VectorField: one matching bracket pair, no empty
+    # items, finite numbers only, and the declared dimension when present.
+    text = value.strip()
+    if not (text.startswith("[") and text.endswith("]")):
+        raise ValueError("Expected a bracketed vector, e.g. [1.0, 2.0].")
+
+    data: list[float] = []
+    for part in text[1:-1].split(","):
+        if not part.strip():
+            raise ValueError("Empty item in vector.")
+        try:
+            number = float(part)
+        except ValueError as exc:
+            raise ValueError(f"Invalid vector item {part.strip()!r}.") from exc
+        if not math.isfinite(number):
+            raise ValueError(f"Invalid vector item {part.strip()!r}.")
+        data.append(number)
+
+    dim = getattr(column.type, "dim", None)
+    if dim is not None and len(data) != dim:
+        raise ValueError(f"Expected a vector with {dim} numbers, got {len(data)}.")
+    return data
 
 
 def _coerce_scalar(type_: type, value: str, enum_by_name: bool = False) -> Any:
@@ -548,6 +586,18 @@ def build_import_form_row(
                     form_row[column_name] = json.dumps(value)
                 else:
                     form_row[column_name] = ""
+            elif column is not None and _is_pgvector_type(column.type):
+                # VectorField parses one bracketed form value, so re-emit
+                # the coerced list as a single "[1.0, 2.0]" string instead
+                # of splitting it into one form value per number.
+                if value is None:
+                    form_row[column_name] = ""
+                elif isinstance(value, str):
+                    form_row[column_name] = value
+                else:
+                    form_row[column_name] = (
+                        "[" + ", ".join(str(item) for item in value) + "]"
+                    )
             elif isinstance(value, (list, tuple)):
                 # A multi-select field reads one form value per selected item,
                 # so re-emit each item separately: str()-ing the list would

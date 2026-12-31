@@ -486,7 +486,7 @@ class VectorForm(Form):
 
 def test_vector_field_renders_a_bracketed_list() -> None:
     form = VectorForm()
-    form.vector.process_data([1, 2.5])
+    form.vector.process_data([1.0, 2.5])
 
     assert form.vector._value() == "[1.0, 2.5]"
 
@@ -519,28 +519,56 @@ def test_vector_field_rejects_invalid_values() -> None:
     }
 
 
-def test_vector_column_uses_the_vector_field() -> None:
-    from sqlalchemy import types
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "[1,,2]",
+        "[1,2,]",
+        "[]",
+        "[ ]",
+        "[nan]",
+        "[inf]",
+        "[-inf]",
+        "[1,2",
+        "1,2,3]",
+        "]]1,2,3[[",
+        "[[1,2]]",
+    ],
+)
+def test_vector_field_rejects_malformed_values(raw: str) -> None:
+    form = VectorForm(DummyData(vector=[raw]))
 
-    # Same module and name as pgvector's VECTOR, without depending on it.
-    FakeVector = type(
-        "VECTOR",
-        (types.TypeDecorator,),
-        {
-            "__module__": "pgvector.sqlalchemy.vector",
-            "impl": types.String,
-            "cache_ok": True,
-        },
-    )
+    assert form.validate() is False
+    assert form.errors == {
+        "vector": ["Enter the vector as a list of numbers, e.g. [1.0, 2.0]"]
+    }
+
+
+def test_vector_field_validates_the_declared_dimension() -> None:
+    class DimForm(Form):
+        vector = VectorField(dim=3)
+
+    form = DimForm(DummyData(vector=["[1, 2]"]))
+    assert form.validate() is False
+    assert form.errors == {"vector": ["Expected a vector with 3 numbers"]}
+
+    form = DimForm(DummyData(vector=["[1, 2, 3]"]))
+    assert form.validate() is True
+    assert form.vector.data == [1.0, 2.0, 3.0]
+
+
+def test_vector_column_uses_the_vector_field() -> None:
+    from pgvector.sqlalchemy import VECTOR
 
     class Embedding(Base):
         __tablename__ = "embeddings_field"
 
         id = Column(Integer, primary_key=True)
-        embedding = Column(FakeVector())
+        embedding = Column(VECTOR(3))
 
     converter = ModelConverter()
     prop = Embedding.__mapper__.attrs["embedding"]
     field = converter.get_converter(prop)(model=Embedding, prop=prop, kwargs={})
 
     assert issubclass(field.field_class, VectorField)
+    assert field.kwargs == {"dim": 3}

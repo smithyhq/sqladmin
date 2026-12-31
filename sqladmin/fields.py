@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import operator
 from collections.abc import Callable, Generator
 from datetime import datetime, tzinfo
@@ -41,6 +42,7 @@ __all__ = [
     "file_display_formatter",
     "BooleanField",
     "UuidField",
+    "VectorField",
     "TextAreaField",
     "TimezoneAwareDateTimeField",
 ]
@@ -226,8 +228,19 @@ class VectorField(fields.TextAreaField):
 
     The value is rendered as ``[1.0, 2.0]`` and parsed back into a list of
     floats, which pgvector accepts when the form data is assigned to the
-    column.
+    column. When the column declares a dimension, parsed vectors of any
+    other length are rejected here instead of failing in the database.
     """
+
+    def __init__(
+        self,
+        label: str | None = None,
+        validators: list | None = None,
+        dim: int | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(label, validators, **kwargs)
+        self.dim = dim
 
     def _value(self) -> str:
         if self.raw_data:
@@ -236,7 +249,9 @@ class VectorField(fields.TextAreaField):
         if self.data is None:
             return ""
 
-        return "[" + ", ".join(str(float(item)) for item in self.data) + "]"
+        # str(item), not float(item): pgvector returns float32 values,
+        # and float() would render 0.1 as 0.10000000149011612.
+        return "[" + ", ".join(str(item) for item in self.data) + "]"
 
     def process_formdata(self, valuelist: list[str]) -> None:
         if not valuelist:
@@ -247,14 +262,30 @@ class VectorField(fields.TextAreaField):
             self.data = None
             return
 
-        try:
-            self.data = [  # type: ignore[assignment]
-                float(part) for part in value.strip("[]").split(",") if part.strip()
-            ]
-        except ValueError as exc:
+        invalid = self.gettext("Enter the vector as a list of numbers, e.g. [1.0, 2.0]")
+        # Remove exactly one matching pair of brackets and reject empty
+        # items instead of silently skipping them ("[1,,2]", "[]").
+        if not (value.startswith("[") and value.endswith("]")):
+            raise ValueError(invalid)
+
+        data: list[float] = []
+        for part in value[1:-1].split(","):
+            if not part.strip():
+                raise ValueError(invalid)
+            try:
+                number = float(part)
+            except ValueError as exc:
+                raise ValueError(invalid) from exc
+            if not math.isfinite(number):
+                raise ValueError(invalid)
+            data.append(number)
+
+        if self.dim is not None and len(data) != self.dim:
             raise ValueError(
-                self.gettext("Enter the vector as a list of numbers, e.g. [1.0, 2.0]")
-            ) from exc
+                self.gettext("Expected a vector with") + f" {self.dim} numbers"
+            )
+
+        self.data = data  # type: ignore[assignment]
 
 
 class QuerySelectField(fields.SelectFieldBase):

@@ -6,6 +6,7 @@ from typing import Annotated, Any
 from unittest.mock import MagicMock, PropertyMock
 
 import pytest
+from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
     ARRAY,
     JSON,
@@ -207,6 +208,14 @@ class Document(Base):
     grid = Column(ARRAY(Integer, dimensions=2))
 
 
+class Embedding(Base):
+    __tablename__ = "embeddings_helpers"
+
+    id = Column(Integer, primary_key=True)
+    embedding = Column(VECTOR(3))
+    embedding_any = Column(VECTOR)
+
+
 @pytest.mark.parametrize("column", [Document.meta, Document.meta_b])
 @pytest.mark.parametrize(
     ("raw", "expected"),
@@ -286,6 +295,50 @@ def test_coerce_column_value_array_item_types_invalid(
 ) -> None:
     with pytest.raises(ValueError, match=message):
         coerce_column_value(column, raw)
+
+
+def test_coerce_column_value_vector() -> None:
+    assert coerce_column_value(Embedding.embedding, "[1, 2.5, -3]") == [1.0, 2.5, -3.0]
+    assert coerce_column_value(Embedding.embedding_any, "[1, 2]") == [1.0, 2.0]
+
+
+@pytest.mark.parametrize(
+    ("column", "raw", "message"),
+    [
+        (Embedding.embedding, "[1,,2]", "Empty item in vector"),
+        (Embedding.embedding, "[]", "Empty item in vector"),
+        (Embedding.embedding, "[nan]", "Invalid vector item 'nan'"),
+        (Embedding.embedding, "[1, 2]", "Expected a vector with 3 numbers, got 2"),
+        (Embedding.embedding_any, "1, 2", "Expected a bracketed vector"),
+    ],
+)
+def test_coerce_column_value_vector_invalid(
+    column: Any, raw: str, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message.replace("[", r"\[")):
+        coerce_column_value(column, raw)
+
+
+def test_merge_import_row_data_coerces_vector() -> None:
+    merged, errors = merge_import_row_data(
+        Embedding,
+        ["embedding"],
+        {"embedding": "[1, 2, 3]"},
+        {},
+    )
+
+    assert errors == {}
+    assert merged == {"embedding": [1.0, 2.0, 3.0]}
+
+
+def test_build_import_form_row_serializes_vector_columns() -> None:
+    from starlette.datastructures import MultiDict
+
+    form_row = build_import_form_row(
+        MultiDict(), {"embedding": [1.0, 2.0, 3.0]}, ["embedding"], Embedding
+    )
+
+    assert form_row.getlist("embedding") == ["[1.0, 2.0, 3.0]"]
 
 
 def test_merge_import_row_data_coerces_json_and_array() -> None:

@@ -11,6 +11,8 @@ from babel.messages.mofile import write_mo
 from sqlalchemy import Column, Integer, String, select
 from sqlalchemy.orm import declarative_base, sessionmaker
 from starlette.applications import Starlette
+from starlette.responses import PlainTextResponse
+from starlette.routing import Route
 from starlette.testclient import TestClient
 
 from sqladmin import Admin, ModelView
@@ -534,12 +536,7 @@ class LazyLabelUserAdmin(ModelView, model=User):
 
 @pytest.fixture
 def app_catalog(tmp_path: pathlib.Path) -> Generator[pathlib.Path, None, None]:
-    """Write an application catalog and restore the merged catalogs after."""
-    saved = {
-        locale: catalog._catalog.copy()  # type: ignore[attr-defined]
-        for locale, catalog in translations.items()
-    }
-
+    """Write an application catalog with French translations."""
     catalog = Catalog(locale="fr", domain="messages")
     catalog.add("Logout", "Déconnexion (app)")
     catalog.add("Name", "Nom")
@@ -551,24 +548,77 @@ def app_catalog(tmp_path: pathlib.Path) -> Generator[pathlib.Path, None, None]:
 
     yield tmp_path
 
-    for locale, messages in saved.items():
-        translations[locale]._catalog = messages  # type: ignore[attr-defined]
+
+def _add_translated_route(admin: Admin) -> None:
+    """Expose the active translations of an admin on ``/_translated``."""
+
+    async def translated(request):  # type: ignore[no-untyped-def]
+        return PlainTextResponse(f"{gettext('Logout')}|{gettext('Name')}")
+
+    admin.admin.router.routes.insert(0, Route("/_translated", translated))
 
 
 def test_application_catalog_is_merged(app_catalog: pathlib.Path) -> None:
     app = Starlette()
-    Admin(
+    admin = Admin(
         app=app,
         engine=engine,
         i18n_config=I18nConfig(translation_dirs=[app_catalog]),
     )
+    _add_translated_route(admin)
 
-    set_locale("fr")
+    with TestClient(app) as client:
+        response = client.get("/admin/_translated?lang=fr")
 
-    # The application translation wins over the shipped one.
-    assert gettext("Logout") == "Déconnexion (app)"
-    # Messages only in the application catalog are found too.
-    assert gettext("Name") == "Nom"
+    # The application translation wins over the shipped one, and messages
+    # only in the application catalog are found too.
+    assert response.status_code == 200
+    assert response.text == "Déconnexion (app)|Nom"
+    # The shipped catalogs stay untouched.
+    assert translations["fr"].gettext("Logout") == "Déconnexion"
+    assert translations["fr"].gettext("Name") == "Name"
+
+
+def test_application_catalogs_do_not_leak_between_admins(
+    app_catalog: pathlib.Path,
+) -> None:
+    first_app = Starlette()
+    first_admin = Admin(
+        app=first_app,
+        engine=engine,
+        i18n_config=I18nConfig(translation_dirs=[app_catalog]),
+    )
+    _add_translated_route(first_admin)
+
+    second_app = Starlette()
+    second_admin = Admin(
+        app=second_app,
+        engine=engine,
+        i18n_config=I18nConfig(),
+    )
+    _add_translated_route(second_admin)
+
+    with TestClient(first_app) as client:
+        first = client.get("/admin/_translated?lang=fr")
+    with TestClient(second_app) as client:
+        second = client.get("/admin/_translated?lang=fr")
+
+    assert first.text == "Déconnexion (app)|Nom"
+    # The second Admin has no translation_dirs, so it only sees the shipped
+    # catalog, even though the first Admin was created before it.
+    assert second.text == "Déconnexion|Name"
+
+
+def test_missing_application_catalog_warns(tmp_path: pathlib.Path) -> None:
+    app = Starlette()
+    Admin(
+        app=app,
+        engine=engine,
+        i18n_config=I18nConfig(translation_dirs=[tmp_path]),
+    )
+    with pytest.warns(UserWarning, match="No translation catalog found"):
+        with TestClient(app) as client:
+            client.get("/admin/")
 
 
 def test_lazy_column_labels_are_translated(app_catalog: pathlib.Path) -> None:
@@ -582,6 +632,33 @@ def test_lazy_column_labels_are_translated(app_catalog: pathlib.Path) -> None:
         ),
     )
     admin.add_view(LazyLabelUserAdmin)
+
+    with TestClient(app) as client:
+        response = client.get("/admin/user/list?lang=fr")
+
+    assert response.status_code == 200
+    assert "Nom" in response.text
+
+
+def test_lazy_column_labels_work_in_search_placeholder(
+    app_catalog: pathlib.Path,
+) -> None:
+    class SearchableLazyLabelUserAdmin(ModelView, model=User):
+        identity = "user"
+        column_list = [User.id, User.name]
+        column_labels = {User.name: lazy_gettext("Name")}
+        column_searchable_list = [User.name]
+
+    app = Starlette()
+    admin = Admin(
+        app=app,
+        engine=engine,
+        i18n_config=I18nConfig(
+            language_switcher=["en", "fr"],
+            translation_dirs=[app_catalog],
+        ),
+    )
+    admin.add_view(SearchableLazyLabelUserAdmin)
 
     with TestClient(app) as client:
         response = client.get("/admin/user/list?lang=fr")

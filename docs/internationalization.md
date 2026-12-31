@@ -64,6 +64,15 @@ point `I18nConfig` at them:
 
 They are merged over sqladmin's own catalog for each locale, so a single
 `gettext` call finds both, and your translation wins when a message is in both.
+The merged catalogs belong to that `Admin` only, so another `Admin` without
+`translation_dirs` does not see them.
+
+Keep these limits in mind:
+
+- Only locales in `SUPPORTED_LOCALES` are loaded, so an application's `es`
+  catalog is silently ignored until Spanish ships with sqladmin.
+- Your translation also overrides sqladmin's own interface text for the same
+  message, such as `"Save"` or `"Delete"`. A separate domain avoids that.
 
 Because the views are built once at startup, translate labels lazily with
 `lazy_gettext`:
@@ -80,6 +89,12 @@ Because the views are built once at startup, translate labels lazily with
         name_plural = _("Users")
         column_labels = {User.email: _("Email")}
     ```
+
+!!! note
+
+    Set `name_plural` explicitly when `name` is lazy. The default
+    `f"{cls.name}s"` is evaluated at import time, so without `name_plural` the
+    menu entry stays `"Users"` in every language.
 
 ## How the active locale is resolved
 
@@ -189,6 +204,8 @@ and `.mo` (compiled) files.
 
 !!! note
 
-    Model field labels and WTForms validation messages are not covered by this
-    layer. Field labels come from your SQLAlchemy columns (use `column_labels`
-    to customise them), and WTForms ships its own validator translations.
+    WTForms validation messages are not covered by this layer; WTForms ships
+    its own validator translations. Model field labels are covered when you
+    pass lazy `column_labels` as shown in
+    [Using your application's catalogs](#using-your-applications-catalogs);
+    otherwise they come from your SQLAlchemy columns.

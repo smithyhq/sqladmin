@@ -74,7 +74,6 @@ from sqladmin.i18n import (
     BABEL_INSTALLED,
     I18nConfig,
     LocaleMiddleware,
-    configure_translations,
     get_locale,
     get_locale_display_name,
     gettext,
@@ -206,9 +205,6 @@ class BaseAdmin:
                 UserWarning,
                 stacklevel=3,
             )
-        if i18n_config is not None:
-            configure_translations(i18n_config)
-
         if session_maker:
             self.session_maker = session_maker
         elif isinstance(self.engine, Engine):

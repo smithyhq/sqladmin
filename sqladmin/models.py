@@ -916,10 +916,6 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         ]
 
         self._column_labels = self._build_column_pairs(self.column_labels)
-        # str() keeps lazy labels (Babel's LazyProxy is not hashable) usable.
-        self._column_labels_value_by_key = {
-            str(v): k for k, v in self._column_labels.items()
-        }
 
         self._list_prop_names = self.get_list_columns()
         self._list_relation_loads = self._build_relation_loads(self._list_prop_names)
@@ -1831,7 +1827,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         """
 
         field_names = [
-            self._column_labels.get(field, field) for field in self._search_fields
+            str(self._column_labels.get(field, field))
+            for field in self._search_fields
         ]
         return ", ".join(field_names)
 

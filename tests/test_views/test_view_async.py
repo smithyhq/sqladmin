@@ -452,11 +452,11 @@ async def test_list_view_with_relations(client: AsyncClient) -> None:
 
     # Show values of relationships
     assert (
-        '<a href="http://testserver/admin/address/details/1">(Address 1)</a>'
+        '<a href="http://testserver/admin/address/details/1">(<bdi>Address 1</bdi>)</a>'
         in response.text
     )
     assert (
-        '<a href="http://testserver/admin/profile/details/1">Profile 1</a>'
+        '<a href="http://testserver/admin/profile/details/1"><bdi>Profile 1</bdi></a>'
         in response.text
     )
 
@@ -475,8 +475,8 @@ async def test_list_view_with_formatted_relations(client: AsyncClient) -> None:
     assert response.status_code == 200
 
     # Show values of relationships
-    assert "(Formatted Address 1)" in response.text
-    assert "<td>Formatted Profile 1</td>" in response.text
+    assert "(<bdi>Formatted Address 1</bdi>)" in response.text
+    assert "<td><bdi>Formatted Profile 1</bdi></td>" in response.text
 
 
 async def test_list_page_with_non_link_related_fields(client: AsyncClient) -> None:
@@ -494,15 +494,15 @@ async def test_list_page_with_non_link_related_fields(client: AsyncClient) -> No
 
     assert response.status_code == 200
     assert (
-        '<a href="http://testserver/admin/address/details/1">(Address 1)</a>'
+        '<a href="http://testserver/admin/address/details/1">(<bdi>Address 1</bdi>)</a>'
         in response.text
     )
     assert (
-        '<a href="http://testserver/admin/profile/details/1">Profile 1</a>'
+        '<a href="http://testserver/admin/profile/details/1"><bdi>Profile 1</bdi></a>'
         in response.text
     )
-    assert "(Formatted Address 1)</a>" not in response.text
-    assert "Formatted Profile 1</a>" not in response.text
+    assert "(<bdi>Formatted Address 1</bdi>)</a>" not in response.text
+    assert "<bdi>Formatted Profile 1</bdi></a>" not in response.text
 
 
 async def test_list_view_multi_page(client: AsyncClient) -> None:
@@ -592,21 +592,21 @@ async def test_detail_page(client: AsyncClient) -> None:
     assert '<th class="w-1">Column</th>' in response.text
     assert '<th class="w-1">Value</th>' in response.text
     assert "<td>id</td>" in response.text
-    assert "<td>1</td>" in response.text
+    assert "<td><bdi>1</bdi></td>" in response.text
     assert "<td>name</td>" in response.text
-    assert "<td>Amin Alaee</td>" in response.text
+    assert "<td><bdi>Amin Alaee</bdi></td>" in response.text
     assert "<td>addresses</td>" in response.text
     assert (
-        '<a href="http://testserver/admin/address/details/1">(Address 1)</a>'
+        '<a href="http://testserver/admin/address/details/1">(<bdi>Address 1</bdi>)</a>'
         in response.text
     )
     assert "<td>profile</td>" in response.text
     assert (
-        '<a href="http://testserver/admin/profile/details/1">Profile 1</a>'
+        '<a href="http://testserver/admin/profile/details/1"><bdi>Profile 1</bdi></a>'
         in response.text
     )
     assert "<td>addresses_formattable</td>" in response.text
-    assert "(Formatted Address 1)" in response.text
+    assert "(<bdi>Formatted Address 1</bdi>)" in response.text
     assert "<td>profile_formattable</td>" in response.text
     assert "Formatted Profile 1" in response.text
 
@@ -641,16 +641,16 @@ async def test_detail_page_with_non_link_related_fields(client: AsyncClient) -> 
     assert response.status_code == 200
     # link fields
     assert (
-        '<a href="http://testserver/admin/address/details/1">(Address 1)</a>'
+        '<a href="http://testserver/admin/address/details/1">(<bdi>Address 1</bdi>)</a>'
         in response.text
     )
     assert (
-        '<a href="http://testserver/admin/profile/details/1">Profile 1</a>'
+        '<a href="http://testserver/admin/profile/details/1"><bdi>Profile 1</bdi></a>'
         in response.text
     )
     # non-link fields
-    assert "(Formatted Address 1)</a>" not in response.text
-    assert "Formatted Profile 1</a>" not in response.text
+    assert "(<bdi>Formatted Address 1</bdi>)</a>" not in response.text
+    assert "<bdi>Formatted Profile 1</bdi></a>" not in response.text
 
 
 async def test_column_labels(client: AsyncClient) -> None:

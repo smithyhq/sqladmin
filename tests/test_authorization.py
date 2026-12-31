@@ -791,7 +791,7 @@ def test_list_template_rendered_without_can_list_shows_rows() -> None:
     with TestClient(app=app) as client:
         response = client.get("/admin/legacy-list")
     assert response.status_code == 200
-    assert "<td>1</td>" in response.text
+    assert "<td><bdi>1</bdi></td>" in response.text
     assert "not authorized" not in response.text
 
 

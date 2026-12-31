@@ -15,6 +15,13 @@
     transform: scaleX(-1);
 }
 
+/* Keep date and datetime pickers left-to-right in right-to-left layouts. */
+[dir="rtl"] input[data-role="datepicker"],
+[dir="rtl"] input[data-role="datetimepicker"] {
+    direction: ltr;
+    text-align: right;
+}
+
 .min-w-0 {
     min-width: 0 !important;
 }

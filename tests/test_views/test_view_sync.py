@@ -363,11 +363,11 @@ def test_list_view_with_relationships(client: TestClient) -> None:
 
     # Show values of relationships
     assert (
-        '<a href="http://testserver/admin/address/details/1">(Address 1)</a>'
+        '<a href="http://testserver/admin/address/details/1">(<bdi>Address 1</bdi>)</a>'
         in response.text
     )
     assert (
-        '<a href="http://testserver/admin/profile/details/1">Profile 1</a>'
+        '<a href="http://testserver/admin/profile/details/1"><bdi>Profile 1</bdi></a>'
         in response.text
     )
 
@@ -386,7 +386,7 @@ def test_list_view_with_formatted_relationships(client: TestClient) -> None:
     assert response.status_code == 200
 
     # Show formatted values of relationships
-    assert "(Formatted Address 1)" in response.text
+    assert "(<bdi>Formatted Address 1</bdi>)" in response.text
     assert "Formatted Profile 1" in response.text
 
 
@@ -480,21 +480,21 @@ def test_detail_page(client: TestClient) -> None:
     assert '<th class="w-1">Value</th>' in response.text
     assert '<h3 class="card-title">\n        Id: 1' in response.text
     assert "<td>id</td>" in response.text
-    assert "<td>1</td>" in response.text
+    assert "<td><bdi>1</bdi></td>" in response.text
     assert "<td>name</td>" in response.text
-    assert "<td>Amin Alaee</td>" in response.text
+    assert "<td><bdi>Amin Alaee</bdi></td>" in response.text
     assert "<td>addresses</td>" in response.text
     assert (
-        '<a href="http://testserver/admin/address/details/1">(Address 1)</a>'
+        '<a href="http://testserver/admin/address/details/1">(<bdi>Address 1</bdi>)</a>'
         in response.text
     )
     assert "<td>profile</td>" in response.text
     assert (
-        '<a href="http://testserver/admin/profile/details/1">Profile 1</a>'
+        '<a href="http://testserver/admin/profile/details/1"><bdi>Profile 1</bdi></a>'
         in response.text
     )
     assert "<td>addresses_formattable</td>" in response.text
-    assert "(Formatted Address 1)" in response.text
+    assert "(<bdi>Formatted Address 1</bdi>)" in response.text
     assert "<td>profile_formattable</td>" in response.text
     assert "Formatted Profile 1" in response.text
 
@@ -529,16 +529,16 @@ def test_detail_page_with_non_link_related_fields(client: TestClient) -> None:
     assert response.status_code == 200
     # link fields
     assert (
-        '<a href="http://testserver/admin/address/details/1">(Address 1)</a>'
+        '<a href="http://testserver/admin/address/details/1">(<bdi>Address 1</bdi>)</a>'
         in response.text
     )
     assert (
-        '<a href="http://testserver/admin/profile/details/1">Profile 1</a>'
+        '<a href="http://testserver/admin/profile/details/1"><bdi>Profile 1</bdi></a>'
         in response.text
     )
     # non-link fields
-    assert "(Formatted Address 1)</a>" not in response.text
-    assert "Formatted Profile 1</a>" not in response.text
+    assert "(<bdi>Formatted Address 1</bdi>)</a>" not in response.text
+    assert "<bdi>Formatted Profile 1</bdi></a>" not in response.text
 
 
 def test_list_page_with_non_link_related_fields(client: TestClient) -> None:
@@ -556,15 +556,15 @@ def test_list_page_with_non_link_related_fields(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert (
-        '<a href="http://testserver/admin/address/details/1">(Address 1)</a>'
+        '<a href="http://testserver/admin/address/details/1">(<bdi>Address 1</bdi>)</a>'
         in response.text
     )
     assert (
-        '<a href="http://testserver/admin/profile/details/1">Profile 1</a>'
+        '<a href="http://testserver/admin/profile/details/1"><bdi>Profile 1</bdi></a>'
         in response.text
     )
-    assert "(Formatted Address 1)</a>" not in response.text
-    assert "Formatted Profile 1</a>" not in response.text
+    assert "(<bdi>Formatted Address 1</bdi>)</a>" not in response.text
+    assert "<bdi>Formatted Profile 1</bdi></a>" not in response.text
 
 
 def test_column_labels(client: TestClient) -> None:

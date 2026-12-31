@@ -383,9 +383,9 @@ def test_filter_processing_has_operator(client: TestClient) -> None:
         response = client.get("/admin/user/list?name=bat&name_op=contains")
         assert response.status_code == 200
         # Check that batman is in the table content, not just anywhere on the page
-        assert "<td>batman</td>" in response.text
+        assert "<td><bdi>batman</bdi></td>" in response.text
         # Check that superman is not in the table content
-        assert "<td>superman</td>" not in response.text
+        assert "<td><bdi>superman</bdi></td>" not in response.text
 
 
 def test_filter_processing_without_operator(client: TestClient) -> None:
@@ -399,8 +399,8 @@ def test_filter_processing_without_operator(client: TestClient) -> None:
         # Test with simple filter (has_operator=False)
         response = client.get("/admin/user/list?simple_name=batman")
         assert response.status_code == 200
-        assert "<td>batman</td>" in response.text
-        assert "<td>superman</td>" not in response.text
+        assert "<td><bdi>batman</bdi></td>" in response.text
+        assert "<td><bdi>superman</bdi></td>" not in response.text
 
 
 def test_filter_operation_edge_cases(client: TestClient) -> None:
@@ -414,28 +414,28 @@ def test_filter_operation_edge_cases(client: TestClient) -> None:
         # Test with operation parameter but no value - should show all users
         response = client.get("/admin/user/list?name_op=contains")
         assert response.status_code == 200
-        assert "<td>batman</td>" in response.text
-        assert "<td>superman</td>" in response.text
+        assert "<td><bdi>batman</bdi></td>" in response.text
+        assert "<td><bdi>superman</bdi></td>" in response.text
 
         # Test with value but no operation parameter - should show all users
         response = client.get("/admin/user/list?name=batman")
         assert response.status_code == 200
-        assert "<td>batman</td>" in response.text
-        assert "<td>superman</td>" in response.text
+        assert "<td><bdi>batman</bdi></td>" in response.text
+        assert "<td><bdi>superman</bdi></td>" in response.text
 
         # Test with empty operation value
         response = client.get("/admin/user/list?name=batman&name_op=")
         assert response.status_code == 200
         # Should show all users when operation is empty
-        assert "<td>batman</td>" in response.text
-        assert "<td>superman</td>" in response.text
+        assert "<td><bdi>batman</bdi></td>" in response.text
+        assert "<td><bdi>superman</bdi></td>" in response.text
 
         # Test with empty filter value
         response = client.get("/admin/user/list?name=&name_op=contains")
         assert response.status_code == 200
         # Should show all users when value is empty
-        assert "<td>batman</td>" in response.text
-        assert "<td>superman</td>" in response.text
+        assert "<td><bdi>batman</bdi></td>" in response.text
+        assert "<td><bdi>superman</bdi></td>" in response.text
 
 
 def test_filter_mixed_types(client: TestClient) -> None:
@@ -450,6 +450,6 @@ def test_filter_mixed_types(client: TestClient) -> None:
         # Test operation-based filter (ColumnFilter with has_operator=True)
         response = client.get("/admin/user/list?name=man&name_op=contains")
         assert response.status_code == 200
-        assert "<td>batman</td>" in response.text
-        assert "<td>superman</td>" in response.text
-        assert "<td>joker</td>" not in response.text
+        assert "<td><bdi>batman</bdi></td>" in response.text
+        assert "<td><bdi>superman</bdi></td>" in response.text
+        assert "<td><bdi>joker</bdi></td>" not in response.text

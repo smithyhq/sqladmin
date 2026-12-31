@@ -186,28 +186,28 @@
                     <td>
                       {% for elem, formatted_elem in zip(value, formatted_value) %}
                       {% if render_as_link and model_view.show_compact_lists %}
-                      <a href="{{ model_view._build_url_for('admin:details', request, elem) }}">({{ formatted_elem
-                        }})</a>
+                      <a href="{{ model_view._build_url_for('admin:details', request, elem) }}">(<bdi>{{ formatted_elem
+                        }}</bdi>)</a>
                       {% elif model_view.show_compact_lists %}
-                      ({{ formatted_elem }})
+                      (<bdi>{{ formatted_elem }}</bdi>)
                       {% elif render_as_link %}
-                      <a href="{{ model_view._build_url_for('admin:details', request, elem) }}">{{ formatted_elem
-                        }}</a><br />
+                      <a href="{{ model_view._build_url_for('admin:details', request, elem) }}"><bdi>{{ formatted_elem
+                        }}</bdi></a><br />
                       {% else %}
-                      {{ formatted_elem }}<br />
+                      <bdi>{{ formatted_elem }}</bdi><br />
                       {% endif %}
                       {% endfor %}
                     </td>
                     {% else %}
                     {% if render_as_link %}
-                    <td><a href="{{ model_view._url_for_details_with_prop(request, row, name) }}">{{ formatted_value
-                        }}</a></td>
+                    <td><a href="{{ model_view._url_for_details_with_prop(request, row, name) }}"><bdi>{{ formatted_value
+                        }}</bdi></a></td>
                     {% else %}
-                    <td>{{ formatted_value }}</td>
+                    <td><bdi>{{ formatted_value }}</bdi></td>
                     {% endif %}
                     {% endif %}
                     {% else %}
-                    <td>{{ formatted_value }}</td>
+                    <td><bdi>{{ formatted_value }}</bdi></td>
                     {% endif %}
                     {% endfor %}
                   </tr>

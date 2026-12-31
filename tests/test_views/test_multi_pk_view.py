@@ -225,7 +225,7 @@ def test_edit_by_multipk(client: TestClient) -> None:
     }
     response = client.post("/admin/review/edit/1;1", data=data)
     assert response.status_code == 200
-    assert response.text.count("<td>-99</td>") == 1
+    assert response.text.count("<td><bdi>-99</bdi></td>") == 1
 
 
 def test_detail_view_with_multipk_relation(client: TestClient) -> None:
@@ -254,5 +254,5 @@ def test_query_one_to_many(client: TestClient) -> None:
     assert client.get("/admin/review/details/3;3").status_code == 404
 
     details_response = client.get("/admin/user/details/1")
-    assert "<td>Jane Doe</td>" in details_response.text
-    assert "(Review by 1 for 3)" in details_response.text
+    assert "<td><bdi>Jane Doe</bdi></td>" in details_response.text
+    assert "(<bdi>Review by 1 for 3</bdi>)" in details_response.text

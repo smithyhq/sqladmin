@@ -24,6 +24,7 @@ from jinja2 import ChoiceLoader, FileSystemLoader, PackageLoader, PrefixLoader
 from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm.writeonly import AbstractCollectionWriter
 from starlette import status
 from starlette.applications import Starlette
 from starlette.datastructures import URL, FormData, MultiDict, UploadFile
@@ -254,6 +255,10 @@ class BaseAdmin:
         templates.env.globals["zip"] = zip
         templates.env.globals["admin"] = self
         templates.env.globals["is_list"] = lambda x: isinstance(x, (list, set))
+        # Both dynamic and write-only relationships expose collection writers.
+        templates.env.globals["is_collection_writer"] = lambda x: isinstance(
+            x, AbstractCollectionWriter
+        )
         templates.env.globals["get_object_identifier"] = get_object_identifier
         templates.env.globals["get_flashed_messages"] = get_flashed_messages
         templates.env.globals["Secret"] = Secret

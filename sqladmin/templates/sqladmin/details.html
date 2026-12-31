@@ -21,10 +21,11 @@
           </thead>
           <tbody>
             {% for name in model_view._details_prop_names %}
+            {% set value, formatted_value = model_view.get_detail_value(model, name, request) %}
+            {% if not is_collection_writer(formatted_value) %}
             {% set label = model_view._column_labels.get(name, name) %}
             <tr>
               <td>{{ label }}</td>
-              {% set value, formatted_value = model_view.get_detail_value(model, name, request) %}
               {% set render_as_link = name not in model_view._non_link_related_fields %}
               {% if name in model_view._relation_names %}
               {% if is_list( value ) %}
@@ -42,7 +43,7 @@
                 {% endfor %}
               </td>
               {% else %}
-              {% if render_as_link %}
+              {% if render_as_link and not is_collection_writer(model|attr(name)) %}
               <td><a href="{{ model_view._url_for_details_with_prop(request, model, name) }}">{{ formatted_value }}</a>
               </td>
               {% else %}
@@ -53,6 +54,7 @@
               <td>{{ formatted_value }}</td>
               {% endif %}
             </tr>
+            {% endif %}
             {% endfor %}
           </tbody>
         </table>

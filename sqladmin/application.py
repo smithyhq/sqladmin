@@ -76,6 +76,7 @@ from sqladmin.i18n import (
     LocaleMiddleware,
     get_locale,
     get_locale_display_name,
+    get_text_direction,
     gettext,
     ngettext,
 )
@@ -260,9 +261,10 @@ class BaseAdmin:
         templates.env.globals["collect_form_media"] = collect_form_media
 
         templates.env.add_extension("jinja2.ext.i18n")
+        templates.env.globals["get_locale"] = get_locale
+        templates.env.globals["get_text_direction"] = get_text_direction
         if self.i18n_config is not None:
             templates.env.globals["i18n_config"] = self.i18n_config
-            templates.env.globals["get_locale"] = get_locale
             templates.env.globals["get_locale_display_name"] = get_locale_display_name
             templates.env.install_gettext_callables(  # type: ignore[attr-defined]
                 gettext, ngettext, newstyle=True

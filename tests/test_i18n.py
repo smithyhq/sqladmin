@@ -22,6 +22,7 @@ from sqladmin.i18n import (
     format_time,
     get_locale,
     get_locale_display_name,
+    get_text_direction,
     gettext,
     lazy_gettext,
     ngettext,
@@ -97,7 +98,45 @@ def save_as_client() -> Generator[TestClient, None, None]:
 ################# CATALOG LOADING ####################
 ######################################################
 def test_all_supported_locales_are_loaded() -> None:
+    assert set(SUPPORTED_LOCALES) == {"en", "de", "az", "ru", "tr", "ja", "fr"}
     assert set(translations) == set(SUPPORTED_LOCALES)
+
+
+def test_text_direction() -> None:
+    assert get_text_direction("en") == "ltr"
+    assert get_text_direction("fr_FR") == "ltr"
+    assert get_text_direction("ar") == "rtl"
+    assert get_text_direction("fa_IR") == "rtl"
+    assert get_text_direction("he-IL") == "rtl"
+
+
+def test_rtl_stylesheet_is_used_for_rtl_locales() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine, i18n_config=I18nConfig())
+    admin.add_view(UserAdmin)
+    admin.templates.env.globals["get_locale"] = lambda: "ar"
+
+    with TestClient(app) as client:
+        response = client.get("/admin/")
+
+    assert response.status_code == 200
+    assert 'dir="rtl"' in response.text
+    assert "tabler.rtl.min.css" in response.text
+    assert "tabler.min.css" not in response.text
+
+
+def test_ltr_stylesheet_is_used_by_default() -> None:
+    app = Starlette()
+    admin = Admin(app=app, engine=engine)
+    admin.add_view(UserAdmin)
+
+    with TestClient(app) as client:
+        response = client.get("/admin/")
+
+    assert response.status_code == 200
+    assert 'dir="ltr"' in response.text
+    assert "tabler.min.css" in response.text
+    assert "tabler.rtl.min.css" not in response.text
 
 
 def test_gettext_translates_for_active_locale() -> None:

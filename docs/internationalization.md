@@ -133,9 +133,13 @@ make i18n-compile
 ```
 
 `make i18n-init` creates the `es/LC_MESSAGES/` directory for you, so nothing
-needs to be created by hand. Finally, add the locale code to
-`SUPPORTED_LOCALES` in `sqladmin/i18n.py` and commit both the `.po` (source)
-and `.mo` (compiled) files.
+needs to be created by hand. Finally, commit both the `.po` (source) and `.mo`
+(compiled) files: `SUPPORTED_LOCALES` is discovered from the compiled catalogs,
+so no code change is needed.
+
+Languages written right-to-left are rendered with the RTL stylesheet
+automatically; add new ones to `RTL_LANGUAGES` in `sqladmin/i18n.py` if your
+language is missing.
 
 !!! note
 

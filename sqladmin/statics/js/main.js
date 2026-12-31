@@ -464,6 +464,7 @@ $(':input[data-role="datepicker"]:not([readonly])').each(function () {
     enableTime: false,
     allowInput: true,
     dateFormat: "Y-m-d",
+    position: document.documentElement.dir === 'rtl' ? 'auto right' : 'auto',
   });
 });
 
@@ -475,6 +476,7 @@ $(':input[data-role="datetimepicker"]:not([readonly])').each(function () {
     enableSeconds: true,
     time_24hr: true,
     dateFormat: "Y-m-d H:i:s",
+    position: document.documentElement.dir === 'rtl' ? 'auto right' : 'auto',
   });
 });
 
@@ -490,6 +492,7 @@ $(':input[data-role="select2-ajax"]').each(function () {
   var select2AjaxOptions = {
     minimumInputLength: 1,
     placeholder: placeholderText,
+    dir: document.documentElement.dir || 'ltr',
     ajax: {
       url: $select.data("url"),
       dataType: 'json',
@@ -584,6 +587,7 @@ $(':input[data-role="select2-tags"]').each(function () {
   $(this).select2({
     tags: true,
     multiple: true,
+    dir: document.documentElement.dir || 'ltr',
   });
 
   existing_data = $(this).data("json") || [];

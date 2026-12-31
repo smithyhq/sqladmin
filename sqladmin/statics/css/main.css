@@ -5,7 +5,21 @@
 .required-label::before {
     content: "*";
     color: red;
-    margin-right: 5px;
+    /* Follows the reading direction between the asterisk and the label. */
+    margin-inline-end: 5px;
+}
+
+/* Direction icons point the other way in right-to-left layouts. */
+[dir="rtl"] .fa-chevron-left,
+[dir="rtl"] .fa-chevron-right {
+    transform: scaleX(-1);
+}
+
+/* Keep date and datetime pickers left-to-right in right-to-left layouts. */
+[dir="rtl"] input[data-role="datepicker"],
+[dir="rtl"] input[data-role="datetimepicker"] {
+    direction: ltr;
+    text-align: right;
 }
 
 .min-w-0 {

@@ -2087,10 +2087,11 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             yield writer.writerow(self._export_prop_names)
 
             for row in data:
-                vals = [
-                    str(await self.get_prop_value(row, name))
-                    for name in self._export_prop_names
-                ]
+                vals = []
+                for name in self._export_prop_names:
+                    value = await self.get_prop_value(row, name)
+                    # An empty cell is what the CSV import reads back as NULL
+                    vals.append("" if value is None else str(value))
                 yield writer.writerow(vals)
 
         # `get_export_name` can be subclassed.

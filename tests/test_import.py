@@ -135,6 +135,20 @@ class ImportNumericChildAdmin(ModelView, model=ImportNumericChild):
     column_import_list = [ImportNumericChild.parent_id]
 
 
+class ImportContact(Base):
+    __tablename__ = "import_contact"
+
+    id = Column(Integer, primary_key=True)
+    nickname = Column(String)
+    age = Column(Integer)
+
+
+class ImportContactAdmin(ModelView, model=ImportContact):
+    column_list = [ImportContact.nickname, ImportContact.age]
+    column_export_list = [ImportContact.nickname, ImportContact.age]
+    can_import = True
+
+
 class ImportUserAdmin(ModelView, model=ImportUser):
     column_import_list = [ImportUser.name, ImportUser.status]
 
@@ -493,3 +507,32 @@ async def test_validate_import_row_reports_invalid_json_and_array() -> None:
     assert "Invalid JSON" in errors["payload_b"][0]
     assert "Invalid JSON" in errors["tags"][0]
     assert "Invalid str array item None" in errors["tags_pg"][0]
+
+
+@pytest.mark.parametrize(
+    "columns",
+    [["nickname"], ["nickname", "age"]],
+    ids=["single column", "two columns"],
+)
+def test_import_csv_round_trips_exported_null(columns) -> None:
+    class ContactAdmin(ImportContactAdmin, model=ImportContact):
+        column_list = columns
+        column_export_list = columns
+
+    app = Starlette()
+    Admin(app=app, engine=engine).add_view(ContactAdmin)
+    with session_maker() as session:
+        session.add(ImportContact(nickname=None, age=None))
+        session.commit()
+
+    with TestClient(app) as client:
+        exported = client.get("/admin/import-contact/export/csv").content
+        response = client.post(
+            "/admin/import-contact/import",
+            files={"csvfile": ("contact.csv", exported, "text/csv")},
+        )
+
+    assert json.loads(response.text.splitlines()[-1])["imported"] == 1
+    with session_maker() as session:
+        contacts = session.query(ImportContact).all()
+        assert [(c.nickname, c.age) for c in contacts] == [(None, None)] * 2

@@ -34,7 +34,7 @@ from sqlalchemy import (
     or_,
 )
 from sqlalchemy.exc import NoInspectionAvailable
-from sqlalchemy.orm import aliased, selectinload
+from sqlalchemy.orm import RelationshipProperty, aliased, selectinload
 from sqlalchemy.orm.collections import InstrumentedList, InstrumentedSet
 from sqlalchemy.orm.exc import DetachedInstanceError, UnmappedColumnError
 from sqlalchemy.sql.elements import ClauseElement
@@ -1858,8 +1858,13 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             mapper = self._mapper
             path = ""
             for part in field.split(".")[:-1]:
-                relationship = mapper.relationships.get(part)
-                if relationship is None or relationship.uselist:
+                # Read from the class, as `mapper.relationships` has no synonyms.
+                attr = getattr(mapper.class_, part, None)
+                relationship = getattr(attr, "property", None)
+                if (
+                    not isinstance(relationship, RelationshipProperty)
+                    or relationship.uselist
+                ):
                     break
                 mapper = relationship.mapper
                 path = f"{path}.{part}" if path else part
@@ -1905,7 +1910,9 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
             target = self._join_targets[current_path]
 
             if current_path not in joined_paths:
-                stmt = stmt.outerjoin(getattr(model, part).of_type(target))
+                # A synonym of an alias has no `of_type`, so use the real name.
+                key = getattr(model, part).property.key
+                stmt = stmt.outerjoin(getattr(model, key).of_type(target))
                 joined_paths.add(current_path)
 
             model = target

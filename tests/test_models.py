@@ -25,6 +25,7 @@ from sqlalchemy.orm import (
     mapped_column,
     relationship,
     sessionmaker,
+    synonym,
 )
 from sqlalchemy.sql.expression import Select
 from starlette.applications import Starlette
@@ -128,6 +129,7 @@ class Shipment(Base):
 
     origin_address = relationship("Address", foreign_keys=[origin_address_id])
     destination_address = relationship("Address", foreign_keys=[destination_address_id])
+    destination = synonym("destination_address")
 
 
 class Category(Base):
@@ -138,6 +140,7 @@ class Category(Base):
     parent_id = Column(Integer, ForeignKey("categories.id"))
 
     parent = relationship("Category", remote_side=[id])
+    parent_category = synonym("parent")
 
 
 class ReservedName(Base):
@@ -1330,6 +1333,121 @@ async def test_two_fks_to_same_model_sort_and_search() -> None:
     stmt = view.sort_query(select(Shipment), request)
     stmt = view.search_query(stmt, "rome")
     assert str(stmt).count("JOIN") == 2
+
+
+async def test_two_fks_to_same_model_default_sort() -> None:
+    class ShipmentAdmin(ModelView, model=Shipment):
+        column_default_sort = [
+            ("origin_address.name", False),
+            ("destination_address.name", True),
+        ]
+
+    admin.add_view(ShipmentAdmin)
+
+    with session_maker() as session:
+        london = Address(name="london")
+        paris = Address(name="paris")
+        rome = Address(name="rome")
+        session.add_all(
+            [
+                Shipment(id=1, origin_address=paris, destination_address=london),
+                Shipment(id=2, origin_address=london, destination_address=paris),
+                Shipment(id=3, origin_address=paris, destination_address=rome),
+                Shipment(id=4, origin_address=london, destination_address=rome),
+            ]
+        )
+        session.commit()
+
+    pagination = await ShipmentAdmin().list(_list_request(b""))
+    assert [row.id for row in pagination.rows] == [4, 2, 3, 1]
+
+
+async def test_nested_path_below_aliased_relationship() -> None:
+    class ShipmentAdmin(ModelView, model=Shipment):
+        column_searchable_list = [
+            "origin_address.user.name",
+            "destination_address.user.name",
+        ]
+        column_sortable_list = [
+            "origin_address.user.name",
+            "destination_address.user.name",
+        ]
+
+    admin.add_view(ShipmentAdmin)
+
+    with session_maker() as session:
+        amy = Address(name="london", user=User(name="amy"))
+        bob = Address(name="paris", user=User(name="bob"))
+        cat = Address(name="rome", user=User(name="cat"))
+        session.add_all(
+            [
+                Shipment(id=1, origin_address=amy, destination_address=cat),
+                Shipment(id=2, origin_address=bob, destination_address=amy),
+                Shipment(id=3, origin_address=cat, destination_address=bob),
+            ]
+        )
+        session.commit()
+
+    view = ShipmentAdmin()
+    for query_string, expected in (
+        (b"sortBy=origin_address.user.name", [1, 2, 3]),
+        (b"sortBy=destination_address.user.name", [2, 3, 1]),
+        (b"search=amy&sortBy=destination_address.user.name", [2, 1]),
+        (b"search=bob&sortBy=origin_address.user.name&sort=desc", [3, 2]),
+    ):
+        pagination = await view.list(_list_request(query_string))
+        assert [row.id for row in pagination.rows] == expected
+        assert pagination.count == len(expected)
+
+
+async def test_relationship_synonym_sort_and_search() -> None:
+    class ShipmentAdmin(ModelView, model=Shipment):
+        column_searchable_list = ["origin_address.name", "destination.name"]
+        column_sortable_list = ["origin_address.name", "destination.name"]
+
+    admin.add_view(ShipmentAdmin)
+
+    with session_maker() as session:
+        london = Address(name="london")
+        paris = Address(name="paris")
+        rome = Address(name="rome")
+        session.add_all(
+            [
+                Shipment(id=1, origin_address=london, destination_address=rome),
+                Shipment(id=2, origin_address=rome, destination_address=paris),
+                Shipment(id=3, origin_address=paris, destination_address=london),
+            ]
+        )
+        session.commit()
+
+    view = ShipmentAdmin()
+    for query_string, expected in (
+        (b"sortBy=destination.name", [3, 2, 1]),
+        (b"search=rome&sortBy=destination.name", [2, 1]),
+        (b"search=paris&sortBy=origin_address.name", [3, 2]),
+    ):
+        pagination = await view.list(_list_request(query_string))
+        assert [row.id for row in pagination.rows] == expected
+        assert pagination.count == len(expected)
+
+
+async def test_relationship_synonym_below_aliased_relationship() -> None:
+    class CategoryAdmin(ModelView, model=Category):
+        column_searchable_list = ["parent_category.parent_category.name"]
+        column_sortable_list = ["parent_category.parent_category.name"]
+
+    admin.add_view(CategoryAdmin)
+
+    with session_maker() as session:
+        food = Category(name="food")
+        fruit = Category(name="fruit", parent=food)
+        session.add_all([food, fruit, Category(name="apple", parent=fruit)])
+        session.commit()
+
+    view = CategoryAdmin()
+    request = _list_request(b"search=food&sortBy=parent_category.parent_category.name")
+    pagination = await view.list(request)
+    assert [row.name for row in pagination.rows] == ["apple"]
 
 
 async def test_self_referential_sort_and_search() -> None:

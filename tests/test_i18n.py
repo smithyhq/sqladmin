@@ -520,6 +520,16 @@ def test_fallback_without_babel() -> None:
             )
             assert i18n_module._negotiate_from_header("de", ["en", "de"]) == "de"
             assert i18n_module._negotiate_from_header("zz", ["en", "de"]) is None
+            # LocaleMiddleware is built whenever an I18nConfig is passed, so
+            # it must not depend on babel-only names such as
+            # `_load_translations` or `_active_translations`.
+            assert i18n_module._load_translations(I18nConfig()) == {}
+
+            async def noop_app(scope, receive, send) -> None:
+                pass
+
+            middleware = i18n_module.LocaleMiddleware(noop_app, I18nConfig())
+            assert middleware.translations == {}
     finally:
         # Always restore the real, babel-backed module for the rest of the
         # suite, even if an assertion above fails.

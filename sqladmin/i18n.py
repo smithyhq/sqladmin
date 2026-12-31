@@ -48,6 +48,12 @@ SUPPORTED_LOCALES = [
 ]
 """Locale codes for which a compiled catalog ships with the package."""
 
+# Defined above the babel import so LocaleMiddleware can use it in both
+# branches: without babel there are simply no active catalogs.
+_active_translations: ContextVar[dict[str, Any] | None] = ContextVar(
+    "sqladmin_active_translations", default=None
+)
+
 
 try:
     from babel import Locale, dates
@@ -70,9 +76,6 @@ try:
     )
     _current_translation: ContextVar[NullTranslations] = ContextVar(
         "sqladmin_current_translation", default=translations[DEFAULT_LOCALE]
-    )
-    _active_translations: ContextVar[dict[str, NullTranslations] | None] = ContextVar(
-        "sqladmin_active_translations", default=None
     )
 
     def set_locale(locale: str) -> None:
@@ -331,6 +334,12 @@ except ImportError:
 
     def lazy_gettext(message: str) -> str:
         return gettext(message)
+
+    def _load_translations(config: I18nConfig) -> dict[str, NullTranslations]:
+        # No babel: no catalogs to load or merge. LocaleMiddleware stores
+        # this empty mapping as the active catalogs and set_locale stays a
+        # no-op, so the admin still renders untranslated.
+        return {}
 
     def format_datetime(
         value: datetime.datetime,

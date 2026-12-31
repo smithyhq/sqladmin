@@ -5,6 +5,7 @@ from sqlalchemy import Column, ForeignKey, Integer, String
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base, relationship
 from starlette.applications import Starlette
+from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.testclient import TestClient
@@ -68,6 +69,43 @@ admin.add_model_view(MovieAdmin)
 def client() -> Generator[TestClient, None, None]:
     with TestClient(app=app, base_url="http://testserver") as c:
         yield c
+
+
+def test_backend_without_secret_key_adds_no_middleware() -> None:
+    backend = CustomBackend()
+
+    assert backend.middlewares == []
+
+
+def test_backend_rejects_session_kwargs_without_secret_key() -> None:
+    with pytest.raises(TypeError):
+        CustomBackend(session_cookie="session")
+
+
+def test_application_and_admin_share_the_session() -> None:
+    async def read_session(request: Request) -> JSONResponse:
+        return JSONResponse(dict(request.session))
+
+    app = Starlette()
+    app.add_middleware(SessionMiddleware, secret_key="shared")
+    app.router.add_route("/session", read_session)
+    admin = Admin(app=app, engine=engine, authentication_backend=CustomBackend())
+    admin.add_base_view(CustomAdmin)
+
+    with TestClient(app=app, base_url="http://testserver") as client:
+        login = client.post(
+            "/admin/login",
+            data={"username": "a", "password": "b"},
+            follow_redirects=False,
+        )
+        # Only the application's session middleware sets a cookie.
+        assert len(login.headers.get_list("set-cookie")) == 1
+        # The session the admin wrote is visible to the application.
+        assert client.get("/session").json() == {"token": "amin"}
+        # And the admin still authenticates from that same session.
+        response = client.get("/admin/custom")
+
+    assert response.json() == {"status": "ok"}
 
 
 def test_access_login_required_views(client: TestClient) -> None:

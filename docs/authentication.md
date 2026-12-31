@@ -194,7 +194,7 @@ class AdminAuth(AuthenticationBackend):
         return True
 
 
-admin = Admin(app=app, engine=engine, authentication_backend=AdminAuth("test"))
+admin = Admin(app=app, engine=engine, authentication_backend=AdminAuth())
 
 
 async def login_google(request: Request) -> Response:
@@ -207,6 +207,27 @@ async def login_google(request: Request) -> Response:
 
 admin.app.router.add_route("/auth/google", login_google)
 ```
+
+## Sharing the session with your application
+
+`AuthenticationBackend` adds its own `SessionMiddleware` when you pass a
+`secret_key`. If your application already adds `SessionMiddleware` and you want
+the admin to use the same session (for example to read the logged user outside
+the admin), omit `secret_key`:
+
+```python
+from starlette.applications import Starlette
+from starlette.middleware.sessions import SessionMiddleware
+
+app = Starlette()
+app.add_middleware(SessionMiddleware, secret_key="...")
+authentication_backend = AdminAuth()
+```
+
+The admin then adds no session middleware of its own. Because the admin is
+mounted in your application, requests pass through the application's session
+middleware first, so the application and the admin read and write the same
+`request.session`.
 
 ## Permissions
 

@@ -1308,6 +1308,87 @@ def test_dynamic_and_write_only_relationships_are_not_eager_loaded() -> None:
     assert len(loads(Pet, ["owner.pets.id"])) == 1
 
 
+@pytest.fixture(params=["dynamic", "write_only"])
+def owner_model(request: pytest.FixtureRequest) -> Generator[type, None, None]:
+    Local = declarative_base()
+
+    class Owner(Local):
+        __tablename__ = "owner"
+        id = Column(Integer, primary_key=True)
+        name = Column(String)
+        pets = relationship("Pet", lazy=request.param)
+
+    class Pet(Local):
+        __tablename__ = "pet"
+        id = Column(Integer, primary_key=True)
+        owner_id = Column(Integer, ForeignKey("owner.id"))
+
+    Local.metadata.create_all(engine)
+    with session_maker() as session:
+        session.add(Owner(id=1, name="Alice"))
+        session.add(Pet(id=1, owner_id=1))
+        session.commit()
+    yield Owner
+    Local.metadata.drop_all(engine)
+
+
+@pytest.mark.parametrize("page", ["list", "details/1"])
+def test_non_loadable_collections_in_views(owner_model: type, page: str) -> None:
+    class OwnerAdmin(ModelView, model=owner_model):
+        column_list = ["name", "pets"]
+
+    local_app = Starlette()
+    Admin(app=local_app, engine=engine).add_view(OwnerAdmin)
+    with TestClient(local_app) as local_client:
+
+        def display() -> None:
+            response = local_client.get(f"/admin/owner/{page}")
+            assert response.status_code == 200
+            assert "Alice" in response.text
+            assert "SELECT pet." not in response.text
+            assert "WriteOnlyCollection" not in response.text
+            # Keep the requested list column, but omit the default detail row.
+            if page == "list":
+                assert "pets" in response.text
+                assert re.search(r"<td>Alice</td>\s*<td></td>", response.text)
+            else:
+                assert "<td>pets</td>" not in response.text
+
+        assert not any("FROM pet" in sql for sql in _statements_during(display))
+
+
+def test_non_loadable_collections_with_formatters(owner_model: type) -> None:
+    class OwnerAdmin(ModelView, model=owner_model):
+        column_list = ["name", "pets"]
+        column_formatters = {"pets": lambda m, a: "See pets"}
+        column_formatters_detail = {"pets": lambda m, a: "More pets"}
+        use_pretty_export = True
+
+    local_app = Starlette()
+    Admin(app=local_app, engine=engine).add_view(OwnerAdmin)
+    with TestClient(local_app) as local_client:
+        assert "<td>More pets</td>" in local_client.get("/admin/owner/details/1").text
+        assert "<td>See pets</td>" in local_client.get("/admin/owner/list").text
+        csv = local_client.get("/admin/owner/export/csv")
+        assert csv.text == "name,pets\r\nAlice,See pets\r\n"
+
+
+def test_non_loadable_collections_with_custom_getter(owner_model: type) -> None:
+    class OwnerAdmin(ModelView, model=owner_model):
+        column_list = ["name", "pets"]
+
+        async def get_prop_value(self, obj: Any, prop: str) -> Any:
+            if prop == "pets":
+                return "One pet"
+            return await super().get_prop_value(obj, prop)
+
+    local_app = Starlette()
+    Admin(app=local_app, engine=engine).add_view(OwnerAdmin)
+    with TestClient(local_app) as local_client:
+        for page in ("list", "details/1"):
+            assert "<td>One pet</td>" in local_client.get(f"/admin/owner/{page}").text
+
+
 def test_export_bad_type_is_404(client: TestClient) -> None:
     response = client.get("/admin/user/export/bad_type")
     assert response.status_code == 404

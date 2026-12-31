@@ -5,7 +5,6 @@ from sqlalchemy import Column, ForeignKey, Integer, String
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base, relationship
 from starlette.applications import Starlette
-from starlette.middleware import Middleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
@@ -72,28 +71,38 @@ def client() -> Generator[TestClient, None, None]:
         yield c
 
 
-def test_backend_reuses_the_given_session_middleware() -> None:
-    session = Middleware(SessionMiddleware, secret_key="shared")
+def test_backend_without_secret_key_adds_no_middleware() -> None:
+    backend = CustomBackend()
 
-    backend = CustomBackend(session_middleware=session)
-
-    assert backend.middlewares == [session]
+    assert backend.middlewares == []
 
 
-def test_backend_requires_a_secret_key_or_session_middleware() -> None:
+def test_backend_rejects_session_kwargs_without_secret_key() -> None:
     with pytest.raises(TypeError):
-        CustomBackend()
+        CustomBackend(session_cookie="session")
 
 
 def test_application_and_admin_share_the_session() -> None:
-    session = Middleware(SessionMiddleware, secret_key="shared")
-    app = Starlette(middleware=[session])
-    backend = CustomBackend(session_middleware=session)
-    admin = Admin(app=app, engine=engine, authentication_backend=backend)
+    async def read_session(request: Request) -> JSONResponse:
+        return JSONResponse(dict(request.session))
+
+    app = Starlette()
+    app.add_middleware(SessionMiddleware, secret_key="shared")
+    app.router.add_route("/session", read_session)
+    admin = Admin(app=app, engine=engine, authentication_backend=CustomBackend())
     admin.add_base_view(CustomAdmin)
 
     with TestClient(app=app, base_url="http://testserver") as client:
-        client.post("/admin/login", data={"username": "a", "password": "b"})
+        login = client.post(
+            "/admin/login",
+            data={"username": "a", "password": "b"},
+            follow_redirects=False,
+        )
+        # Only the application's session middleware sets a cookie.
+        assert len(login.headers.get_list("set-cookie")) == 1
+        # The session the admin wrote is visible to the application.
+        assert client.get("/session").json() == {"token": "amin"}
+        # And the admin still authenticates from that same session.
         response = client.get("/admin/custom")
 
     assert response.json() == {"status": "ok"}

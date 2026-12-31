@@ -1827,8 +1827,7 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         """
 
         field_names = [
-            str(self._column_labels.get(field, field))
-            for field in self._search_fields
+            str(self._column_labels.get(field, field)) for field in self._search_fields
         ]
         return ", ".join(field_names)
 

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from playwright.sync_api import Page, expect
+from sqlalchemy.orm import sessionmaker
+
+from .conftest import User
 
 
 def count_create_posts(page: Page) -> list[str]:
@@ -17,47 +20,66 @@ def count_create_posts(page: Page) -> list[str]:
     return posts
 
 
-def dave_rows(page: Page):
+def rows_named(page: Page, name: str):
     return page.get_by_role("row").filter(
-        has=page.get_by_role("cell", name="dave", exact=True)
+        has=page.get_by_role("cell", name=name, exact=True)
     )
 
 
-def test_double_click_on_save_submits_once(page: Page) -> None:
-    page.goto("/admin/user/create")
-    page.get_by_label("Name").fill("dave")
-    posts = count_create_posts(page)
-
-    page.get_by_role("button", name="Save", exact=True).dblclick()
-
-    # A successful create lands on the list page with exactly one new row.
-    expect(dave_rows(page)).to_have_count(1)
-    page.wait_for_load_state("networkidle")
-    assert len(posts) == 1
+def saved_rows(session_maker: sessionmaker, name: str) -> int:
+    with session_maker() as session:
+        return session.query(User).filter(User.name == name).count()
 
 
-def test_clicking_two_save_buttons_submits_once(page: Page) -> None:
-    page.goto("/admin/user/create")
-    page.get_by_label("Name").fill("dave")
-    posts = count_create_posts(page)
-
-    # Click both buttons back to back, before the first submission navigates
-    # away: the form lock must make the second click a no-op.
+def click_twice(page: Page, first_value: str, second_value: str, delay_ms: int) -> None:
+    """Click one submit button, then another one while the first is in flight."""
     page.evaluate(
         """
-        () => {
+        ([firstValue, secondValue, delay]) => {
           const buttons = document.querySelectorAll('input[type="submit"]');
           const byValue = (value) =>
             [...buttons].find((button) => button.value === value);
-          byValue('Save').click();
-          byValue('Save and add another').click();
+          byValue(firstValue).click();
+          setTimeout(() => byValue(secondValue).click(), delay);
         }
-        """
+        """,
+        [first_value, second_value, delay_ms],
     )
 
-    expect(dave_rows(page)).to_have_count(1)
+
+def test_double_click_on_save_submits_once(
+    page: Page, session_maker: sessionmaker
+) -> None:
+    page.goto("/admin/user/create")
+    page.get_by_label("Name").fill("slow")
+    posts = count_create_posts(page)
+
+    # The server needs ~1s to insert, so the second click arrives while the
+    # first request is still running.
+    click_twice(page, "Save", "Save", 300)
+
+    # A successful create lands on the list page with exactly one new row.
+    expect(rows_named(page, "slow")).to_have_count(1)
     page.wait_for_load_state("networkidle")
     assert len(posts) == 1
+    assert saved_rows(session_maker, "slow") == 1
+
+
+def test_clicking_two_save_buttons_submits_once(
+    page: Page, session_maker: sessionmaker
+) -> None:
+    page.goto("/admin/user/create")
+    page.get_by_label("Name").fill("slow")
+    posts = count_create_posts(page)
+
+    # Click a second save button after 300 ms, while the slow insert is still
+    # running: the form lock must cancel that submission.
+    click_twice(page, "Save", "Save and add another", 300)
+
+    expect(rows_named(page, "slow")).to_have_count(1)
+    page.wait_for_load_state("networkidle")
+    assert len(posts) == 1
+    assert saved_rows(session_maker, "slow") == 1
 
 
 def test_form_is_not_locked_when_the_form_is_invalid(page: Page) -> None:

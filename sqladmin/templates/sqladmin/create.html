@@ -9,7 +9,7 @@
     <div class="card-body border-bottom py-3">
       {% block create_form %}
       <form action="{{ url_for('admin:create', identity=model_view.identity) }}" method="POST"
-        enctype="multipart/form-data">
+        enctype="multipart/form-data" data-once>
         <div class="row">
           {% if error %}
           <div class="alert alert-danger alert-preline" role="alert">{{ error }}</div>

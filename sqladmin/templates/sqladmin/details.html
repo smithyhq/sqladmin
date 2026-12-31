@@ -91,7 +91,7 @@
             {% else %}
             {% set action_url = model_view._url_for_action(request, custom_action) ~ '?pks=' ~ get_object_identifier(model) %}
             {% if model_view._custom_actions_methods[custom_action] == 'POST' %}
-            <form method="post" action="{{ action_url }}">
+            <form method="post" action="{{ action_url }}" data-once>
               <button type="submit" class="btn btn-secondary">{{ label }}</button>
             </form>
             {% else %}

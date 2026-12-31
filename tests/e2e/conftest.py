@@ -8,6 +8,7 @@ Run them with ``make test-e2e``. They are not part of the default test run.
 
 from __future__ import annotations
 
+import asyncio
 import socket
 import threading
 import time
@@ -45,6 +46,13 @@ USERS = ["alice", "bob", "carol", "protected", "broken"]
 
 class UserAdmin(ModelView, model=User):
     column_list = [User.id, User.name]
+
+    async def insert_model(self, request: Request, data: dict) -> Any:
+        # A slow insert lets a second click arrive while the first request is
+        # still running, which is when duplicate submissions happen.
+        if data.get("name") == "slow":
+            await asyncio.sleep(1)
+        return await super().insert_model(request, data)
 
     async def check_can_delete(self, request: Request, model: Any) -> bool:
         return model.name != "protected"

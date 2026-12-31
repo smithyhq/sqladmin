@@ -19,7 +19,7 @@
             <div class="col">
               {# Templates copied from an older version do not pass `method`, so only an explicit POST gets a form. #}
               {% if method == 'POST' %}
-              <form method="post" action="{{ url }}">
+              <form method="post" action="{{ url }}" data-once>
                 <button type="submit" class="btn btn-blue w-100">{{ _("Yes") }}</button>
               </form>
               {% else %}

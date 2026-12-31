@@ -66,6 +66,7 @@ dev = [
   "greenlet",
   "httpx",
   "itsdangerous",
+  "pgvector",
   "phonenumbers",
   "pillow",
   "psycopg2-binary",

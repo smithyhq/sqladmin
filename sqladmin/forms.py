@@ -58,6 +58,7 @@ from sqladmin.fields import (
     TextAreaField,
     TimezoneAwareDateTimeField,
     UuidField,
+    VectorField,
 )
 from sqladmin.helpers import (
     choice_type_coerce_factory,
@@ -474,6 +475,19 @@ class ModelConverter(ModelConverterBase):
         kwargs: dict[str, Any],
     ) -> UnboundField:
         return JSONField(**kwargs)
+
+    @converts("pgvector.sqlalchemy.vector.VECTOR")
+    def conv_vector(
+        self,
+        model: type,
+        prop: ColumnProperty,
+        kwargs: dict[str, Any],
+    ) -> UnboundField:
+        # Matched by module + name, so pgvector stays an optional dependency.
+        # Pass the declared dimension (None for a bare VECTOR) so the field
+        # can reject wrong-length input instead of failing in the database.
+        kwargs.setdefault("dim", getattr(prop.columns[0].type, "dim", None))
+        return VectorField(**kwargs)
 
     @converts("Interval")
     def conv_interval(

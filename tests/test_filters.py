@@ -1,4 +1,5 @@
 import datetime
+import enum
 import re
 from collections.abc import AsyncGenerator
 from typing import Any
@@ -10,6 +11,7 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
+    Enum,
     Float,
     ForeignKey,
     Integer,
@@ -1193,3 +1195,67 @@ async def test_column_filter_no_operation_or_value():
 async def test_get_foreign_column_name_is_deprecated() -> None:
     with pytest.warns(DeprecationWarning, match="get_attr_key_for_column"):
         assert get_foreign_column_name(User.office_id) == "id"
+
+
+class Color(enum.Enum):
+    RED = "r"
+    BLUE = "b"
+
+
+class Size(str, enum.Enum):
+    SMALL = "s"
+    LARGE = "l"
+
+
+class Shirt(Base):
+    __tablename__ = "shirts"
+
+    id = Column(Integer, primary_key=True)
+    color = Column(Enum(Color))
+    size = Column(Enum(Size))
+    # Stored by value ("r") instead of by name ("RED")
+    accent = Column(
+        Enum(Color, name="accent", values_callable=lambda e: [m.value for m in e])
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "column,member",
+    [
+        (Shirt.color, Color.RED),
+        (Shirt.size, Size.SMALL),
+        (Shirt.accent, Color.RED),
+    ],
+)
+async def test_all_unique_string_filter_enum_column(column: Any, member: Any) -> None:
+    other = next(m for m in type(member) if m is not member)
+    async with session_maker() as session:
+        session.add_all(
+            [
+                Shirt(id=1, **{column.key: member}),
+                Shirt(id=2, **{column.key: other}),
+                Shirt(id=3),
+            ]
+        )
+        await session.commit()
+
+        unique_filter = AllUniqueStringValuesFilter(column)
+        rows = (await session.execute(select(column).distinct())).all()
+
+        async def run_query(stmt: Any) -> Any:
+            return rows
+
+        lookups = await unique_filter.lookups(None, Shirt, run_query)
+        assert lookups[0] == ("__all", "All")
+        assert len(lookups) == 3
+        assert set(lookups[1:]) == {(m.name, m.name) for m in type(member)}
+
+        stmt = await unique_filter.get_filtered_query(
+            select(Shirt.id), member.name, Shirt
+        )
+        assert (await session.scalars(stmt)).all() == [1]
+
+        default_filter = AllUniqueStringValuesFilter(column, default_value=member)
+        stmt = await default_filter.get_filtered_query(select(Shirt.id), None, Shirt)
+        assert (await session.scalars(stmt)).all() == [1]

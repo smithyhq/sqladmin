@@ -1,4 +1,5 @@
 import datetime
+import enum
 import re
 import warnings
 from collections.abc import Callable
@@ -8,6 +9,7 @@ from sqlalchemy import (
     BigInteger,
     Date,
     DateTime,
+    Enum,
     Float,
     Integer,
     Numeric,
@@ -90,6 +92,13 @@ def get_foreign_column_name(column_obj: Any) -> str:
     return fk.column.name
 
 
+def _get_enum_class(column_obj: Any) -> type[enum.Enum] | None:
+    column_type = column_obj.type
+    if isinstance(column_type, Enum):
+        return column_type.enum_class
+    return None
+
+
 def get_model_from_column(column: Any) -> Any:
     return column.parent.class_
 
@@ -159,10 +168,18 @@ class AllUniqueStringValuesFilter:
     ) -> list[tuple[str, str]]:
         column_obj = get_column_obj(self.column, model)
 
-        return [("__all", "All")] + [
-            (value[0], value[0])
-            for value in await run_query(select(column_obj).distinct())
-        ]
+        enum_class = _get_enum_class(column_obj)
+
+        lookups = [("__all", "All")]
+        for (value,) in await run_query(select(column_obj).distinct()):
+            if value is None:
+                continue
+            # The name is what the list page shows, and unlike str(member)
+            # it can be turned back into the member.
+            if enum_class is not None and isinstance(value, enum_class):
+                value = value.name
+            lookups.append((value, value))
+        return lookups
 
     async def get_filtered_query(self, query: Select, value: Any, model: Any) -> Select:
         if value == "":
@@ -177,6 +194,14 @@ class AllUniqueStringValuesFilter:
             value = self.default_value
 
         column_obj = get_column_obj(self.column, model)
+        enum_class = _get_enum_class(column_obj)
+        # A default_value can already be a member, which needs no lookup.
+        if (
+            enum_class is not None
+            and not isinstance(value, enum_class)
+            and value in enum_class.__members__
+        ):
+            value = enum_class[value]
         return query.filter(column_obj == value)
 
 

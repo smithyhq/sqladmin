@@ -205,7 +205,6 @@ class BaseAdmin:
                 UserWarning,
                 stacklevel=3,
             )
-
         if session_maker:
             self.session_maker = session_maker
         elif isinstance(self.engine, Engine):

@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import datetime
 import pathlib
+import warnings
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from starlette.datastructures import MutableHeaders
 from starlette.requests import HTTPConnection
@@ -47,16 +48,23 @@ SUPPORTED_LOCALES = [
 ]
 """Locale codes for which a compiled catalog ships with the package."""
 
+# Defined above the babel import so LocaleMiddleware can use it in both
+# branches: without babel there are simply no active catalogs.
+_active_translations: ContextVar[dict[str, Any] | None] = ContextVar(
+    "sqladmin_active_translations", default=None
+)
+
 
 try:
     from babel import Locale, dates
     from babel.support import LazyProxy, NullTranslations, Translations
 
     BABEL_INSTALLED = True
+    _TRANSLATIONS_DIR = pathlib.Path(__file__).parent.joinpath("translations")
 
     translations: dict[str, NullTranslations] = {
         locale: Translations.load(
-            dirname=pathlib.Path(__file__).parent.joinpath("translations"),
+            dirname=_TRANSLATIONS_DIR,
             locales=[locale],
             domain="admin",
         )
@@ -89,8 +97,9 @@ try:
             gettext("Logout")  # "Çıxış"
             ```
         """
-        _current_locale.set(locale if locale in translations else DEFAULT_LOCALE)
-        _current_translation.set(translations[get_locale()])
+        catalogs = _active_translations.get() or translations
+        _current_locale.set(locale if locale in catalogs else DEFAULT_LOCALE)
+        _current_translation.set(catalogs[get_locale()])
 
     def get_locale() -> str:
         """Return the locale active for the current request.
@@ -177,6 +186,62 @@ try:
         return LazyProxy(  # type: ignore[return-value]
             gettext, message, enable_cache=False
         )
+
+    def _load_translations(config: I18nConfig) -> dict[str, NullTranslations]:
+        """Build a fresh catalog set for one `I18nConfig`.
+
+        The catalogs shipped with sqladmin are loaded again for every config,
+        so merging the application's catalogs never changes the module-level
+        `translations`. The catalogs listed in `I18nConfig.translation_dirs`
+        are merged over them, which makes the application's translation win
+        when a message is in both catalogs.
+
+        Emits a `UserWarning` when `translation_dirs` is set but no catalog is
+        found for any supported locale.
+
+        Args:
+            config: The active i18n configuration.
+
+        Returns:
+            The merged catalogs, keyed by locale code.
+        """
+        catalogs: dict[str, NullTranslations] = {
+            locale: Translations.load(
+                dirname=_TRANSLATIONS_DIR,
+                locales=[locale],
+                domain="admin",
+            )
+            for locale in SUPPORTED_LOCALES
+        }
+        if not config.translation_dirs:
+            return catalogs
+
+        found = False
+        for locale, catalog in catalogs.items():
+            # The shipped catalogs are Babel Translations, which can merge.
+            mergeable = cast("Translations", catalog)
+            for directory in config.translation_dirs:
+                app_catalog = Translations.load(
+                    dirname=str(directory),
+                    locales=[locale],
+                    domain=config.domain,
+                )
+                # Translations.load returns NullTranslations when no file is
+                # found; a real catalog is a Translations instance.
+                if isinstance(app_catalog, Translations):
+                    found = True
+                    mergeable.merge(app_catalog)
+
+        if not found:
+            warnings.warn(
+                f"No translation catalog found for domain {config.domain!r} "
+                f"in {[str(d) for d in config.translation_dirs]!r} for any "
+                f"supported locale ({', '.join(SUPPORTED_LOCALES)}); the "
+                "application strings stay untranslated.",
+                UserWarning,
+                stacklevel=3,
+            )
+        return catalogs
 
     def format_datetime(
         value: datetime.datetime,
@@ -270,6 +335,12 @@ except ImportError:
     def lazy_gettext(message: str) -> str:
         return gettext(message)
 
+    def _load_translations(config: I18nConfig) -> dict[str, NullTranslations]:
+        # No babel: no catalogs to load or merge. LocaleMiddleware stores
+        # this empty mapping as the active catalogs and set_locale stays a
+        # no-op, so the admin still renders untranslated.
+        return {}
+
     def format_datetime(
         value: datetime.datetime,
         format: str | None = None,
@@ -308,6 +379,13 @@ class I18nConfig:
             Set to `None` to disable header detection.
         language_switcher: Locale codes offered in the navigation switcher. When
             `None` (the default) no switcher is shown.
+        translation_dirs: Directories holding the application's own compiled
+            catalogs, in Babel's layout (``<dir>/<locale>/LC_MESSAGES/<domain>.mo``).
+            They are merged over sqladmin's catalog, so the same `gettext` call
+            finds both. When `None` (the default) only sqladmin's catalog is
+            used.
+        domain: Message domain of the application's catalogs. Defaults to
+            ``"messages"``, the domain Babel uses by default.
 
     Example:
         ```python
@@ -329,6 +407,8 @@ class I18nConfig:
     language_cookie_name: str | None = "language"
     language_header_name: str | None = "Accept-Language"
     language_switcher: list[str] | None = None
+    translation_dirs: list[str | pathlib.Path] | None = None
+    domain: str = "messages"
 
 
 def _negotiate_from_header(header: str, available: list[str]) -> str | None:
@@ -384,6 +464,7 @@ class LocaleMiddleware:
         self.app = app
         self.i18n_config = i18n_config
         self.cookie_path = cookie_path
+        self.translations = _load_translations(i18n_config)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
@@ -416,6 +497,10 @@ class LocaleMiddleware:
             if matched is not None:
                 locale = matched
 
+        # Activate this config's merged catalogs for the request. The
+        # module-level shipped catalogs stay untouched, so two Admins in the
+        # same process do not see each other's application catalogs.
+        token = _active_translations.set(self.translations)
         set_locale(locale)
 
         async def send_wrapper(message: Message) -> None:
@@ -433,4 +518,7 @@ class LocaleMiddleware:
                 )
             await send(message)
 
-        await self.app(scope, receive, send_wrapper)
+        try:
+            await self.app(scope, receive, send_wrapper)
+        finally:
+            _active_translations.reset(token)

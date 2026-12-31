@@ -887,7 +887,7 @@ The available convenience methods are:
 For custom levels use `Flash.flash()` with an explicit `FlashLevel`:
 
 ```python
-from sqladmin import Flash, FlashLevel
+from sqladmin.flash import Flash, FlashLevel
 
 Flash.flash(request, "Server process started.", FlashLevel.warning, "System Alert")
 ```

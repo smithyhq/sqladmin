@@ -58,7 +58,7 @@ class Flash:
 
         Example:
             ```python
-            from sqladmin import Flash, FlashLevel
+            from sqladmin.flash import Flash, FlashLevel
 
             Flash.flash(
                 request,

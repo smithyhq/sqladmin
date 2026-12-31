@@ -54,8 +54,10 @@ You can inherit from `ModelConverter` to create your own converter and customize
 ```python
 from typing import Any
 import json
-from wtforms import JSONField
-from sqladmin import ModelConverter
+from sqladmin.fields import JSONField
+from sqladmin.forms import ModelConverter, converts
+from sqlalchemy.orm import ColumnProperty
+from wtforms.fields.core import UnboundField
 
 
 class CustomJSONField(JSONField):
@@ -85,6 +87,7 @@ In this example:
 To use your custom model converter in the admin interface, specify it in your `ModelView` class:
 
 ```python
+from typing import ClassVar, Type
 from sqladmin import ModelView
 
 
@@ -125,9 +128,12 @@ Base.metadata.create_all(engine)  # Create tables
 ### Step 2: Create Custom Model Converter
 
 ```python
-from sqladmin import ModelConverter
-from wtforms import JSONField
+from typing import Any
 import json
+from sqladmin.fields import JSONField
+from sqladmin.forms import ModelConverter, converts
+from sqlalchemy.orm import ColumnProperty
+from wtforms.fields.core import UnboundField
 
 
 class CustomJSONField(JSONField):
@@ -152,6 +158,6 @@ class CustomModelConverter(ModelConverter):
 from sqladmin import ModelView
 
 
-class UserAdmin(BaseAdmin):
+class UserAdmin(ModelView, model=User):
     form_converter = CustomModelConverter
 ```

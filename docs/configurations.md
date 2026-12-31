@@ -488,6 +488,9 @@ The export options can be set per model and includes the following options:
 - `export_max_rows`: Maximum number of rows to be exported. Default value is `0` which means unlimited.
 - `export_types`: List of export types to be enabled. Default value is `["csv","json"]`.
 
+In the default CSV export, `None` is written as an empty cell. On [import](#import-options), an empty cell in a nullable column
+is read as `NULL`, so empty strings and `NULL` can't be told apart after a round trip.
+
 ## Pretty CSV Export
 - `ModelView.use_pretty_export`: Default value is `False`
 

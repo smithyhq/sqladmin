@@ -8,7 +8,7 @@ import time
 import warnings
 from collections.abc import AsyncGenerator, Callable, Sequence
 from enum import Enum
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -34,7 +34,7 @@ from sqlalchemy import (
     or_,
 )
 from sqlalchemy.exc import NoInspectionAvailable
-from sqlalchemy.orm import aliased, selectinload
+from sqlalchemy.orm import RelationshipProperty, aliased, selectinload
 from sqlalchemy.orm.collections import InstrumentedList, InstrumentedSet
 from sqlalchemy.orm.exc import DetachedInstanceError, UnmappedColumnError
 from sqlalchemy.sql.elements import ClauseElement
@@ -1834,6 +1834,51 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         ]
         return ", ".join(field_names)
 
+    @cached_property
+    def _join_targets(self) -> dict[str, Any]:
+        """What to join for each to-one relationship path used to sort or search.
+
+        This is the related model itself, unless its table is already in the
+        query: a self-referential relationship leads back to the table being
+        listed, and two foreign keys can lead to the same model. Those paths get
+        an alias, since a table can only be joined once under its own name.
+
+        The aliases are kept because ``sort_query`` and ``search_query`` have to
+        use the same one for SQLAlchemy to recognise a join they have in common.
+        """
+        fields = [
+            *self._sort_fields,
+            *(self._get_prop_name(field) for field, _ in self._get_default_sort()),
+            *self._search_fields,
+        ]
+        targets: dict[str, Any] = {}
+        tables = set(self._mapper.tables)
+
+        for field in fields:
+            mapper = self._mapper
+            path = ""
+            for part in field.split(".")[:-1]:
+                # Read from the class, as `mapper.relationships` has no synonyms.
+                attr = getattr(mapper.class_, part, None)
+                relationship = getattr(attr, "property", None)
+                if (
+                    not isinstance(relationship, RelationshipProperty)
+                    or relationship.uselist
+                ):
+                    break
+                mapper = relationship.mapper
+                path = f"{path}.{part}" if path else part
+                if path not in targets:
+                    is_joined = not tables.isdisjoint(mapper.tables)
+                    targets[path] = (
+                        aliased(mapper.class_, flat=True)
+                        if is_joined
+                        else mapper.class_
+                    )
+                    tables.update(mapper.tables)
+
+        return targets
+
     def _join_relationship_paths(
         self,
         stmt: Select,
@@ -1848,7 +1893,8 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         relationships to the same target, and keeps rows without a related
         object. Paths are tracked to avoid duplicate joins within a single call;
         SQLAlchemy itself dedupes joins on the same relationship attribute
-        across calls.
+        and target across calls. The target is an alias when the path leads to a
+        table that is already in the query (see ``_join_targets``).
 
         Only to-one paths should be joined here. Joining a collection, inner or
         outer, repeats the parent row once per child (an inner join also drops
@@ -1861,14 +1907,15 @@ class ModelView(BaseView, metaclass=ModelViewMeta):
         current_path = ""
         for part in parts[:-1]:
             current_path = f"{current_path}.{part}" if current_path else part
-            relationship_attr = getattr(model, part)
-            next_model = relationship_attr.mapper.class_
+            target = self._join_targets[current_path]
 
             if current_path not in joined_paths:
-                stmt = stmt.outerjoin(relationship_attr)
+                # A synonym of an alias has no `of_type`, so use the real name.
+                key = getattr(model, part).property.key
+                stmt = stmt.outerjoin(getattr(model, key).of_type(target))
                 joined_paths.add(current_path)
 
-            model = next_model
+            model = target
 
         return stmt, model
 

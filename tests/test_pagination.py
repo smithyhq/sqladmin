@@ -99,3 +99,13 @@ def test_resize_pagination() -> None:
 
     pagination = Pagination(rows=[], page=3, page_size=5, count=20)
     assert pagination.resize(8).page == 2
+
+
+def test_resize_leaves_the_pagination_unchanged() -> None:
+    pagination = Pagination(rows=[], page=4, page_size=25, count=200)
+
+    # The page size menu, for the default options.
+    pages = [pagination.resize(size).page for size in [10, 25, 50, 100]]
+
+    assert pages == [8, 4, 2, 1]
+    assert (pagination.page, pagination.page_size) == (4, 25)

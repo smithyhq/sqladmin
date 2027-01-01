@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from starlette.datastructures import URL
@@ -60,9 +60,13 @@ class Pagination:
         self.page = min(max(self.page, 1), self.max_page(self.count, self.page_size))
 
     def resize(self, page_size: int) -> Pagination:
-        self.page = (self.page - 1) * self.page_size // page_size + 1
-        self.page_size = page_size
-        return self
+        """The same rows with another page size, leaving this one unchanged.
+
+        The page size menu calls this once per option, so each must start from
+        the current page.
+        """
+        page = (self.page - 1) * self.page_size // page_size + 1
+        return replace(self, page=page, page_size=page_size)
 
     def add_pagination_urls(self, base_url: URL) -> None:
         # Previous pages

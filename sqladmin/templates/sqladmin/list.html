@@ -6,8 +6,8 @@
 <div class="container-fluid">
   <div class="row">
     <div class="col-12">
-      <div class="d-flex min-w-0">
-        <div class="flex-grow-1 me-2 min-w-0">
+      <div class="d-flex gap-2 min-w-0 list-with-filters">
+        <div class="flex-grow-1 min-w-0">
           <div class="card">
             <div class="card-header">
               <h3 class="card-title">{{ model_view.name_plural }}</h3>
@@ -216,14 +216,14 @@
               </table>
             </div>
             {% endblock %}
-            <div class="card-footer d-flex justify-content-between align-items-center gap-2">
+            <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
               <p class="m-0 text-muted">
                 {{ _("Showing %(start)s to %(end)s of %(count)s items",
                 start=((pagination.page - 1) * pagination.page_size) + 1,
                 end=min(pagination.page * pagination.page_size, pagination.count),
                 count=pagination.count) }}
               </p>
-              <ul class="pagination m-0 ms-auto">
+              <ul class="pagination flex-wrap min-w-0 m-0 ms-auto">
                 <li class="page-item {% if not pagination.has_previous %}disabled{% endif %}">
                   {% if pagination.has_previous %}
                   <a class="page-link" href="{{ pagination.previous_page.url }}">
@@ -273,8 +273,13 @@
           <div id="filter-sidebar" class="card">
             <div class="card-header">
               <h3 class="card-title">{{ _("Filters") }}</h3>
+              <button type="button" data-bs-toggle="collapse" data-bs-target="#filter-sidebar-body"
+                aria-controls="filter-sidebar-body" aria-expanded="false" aria-label="{{ _('Filters') }}"
+                class="btn btn-sm btn-icon ms-auto d-lg-none{% for f in model_view.get_filters() if request.query_params.get(f.parameter_name) %}{% if loop.first %} btn-primary{% endif %}{% endfor %}">
+                <i class="fa-solid fa-filter"></i>
+              </button>
             </div>
-            <div class="card-body">
+            <div class="card-body collapse d-lg-block" id="filter-sidebar-body">
               {% for filter in model_view.get_filters() %}
               {% include filter.template %}
               {% endfor %}

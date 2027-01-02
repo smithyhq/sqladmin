@@ -27,6 +27,7 @@ from starlette.applications import Starlette  # noqa: E402
 from starlette.requests import Request  # noqa: E402
 
 from sqladmin import Admin, ModelView  # noqa: E402
+from sqladmin.filters import OperationColumnFilter  # noqa: E402
 
 Base = declarative_base()
 
@@ -45,6 +46,7 @@ USERS = ["alice", "bob", "carol", "protected", "broken"]
 
 class UserAdmin(ModelView, model=User):
     column_list = [User.id, User.name]
+    column_filters = [OperationColumnFilter(User.name)]
 
     async def check_can_delete(self, request: Request, model: Any) -> bool:
         return model.name != "protected"
@@ -125,6 +127,17 @@ def users(session_maker: sessionmaker) -> dict[str, int]:
         session.add_all(rows)
         session.commit()
         return {row.name: row.id for row in rows}
+
+
+@pytest.fixture
+def many_users(session_maker: sessionmaker, users: dict[str, int]) -> None:
+    """Add enough rows for the list to span several pages."""
+    with session_maker() as session:
+        start = max(users.values()) + 1
+        session.add_all(
+            User(id=pk, name=f"user-{pk}") for pk in range(start, start + 75)
+        )
+        session.commit()
 
 
 @pytest.fixture

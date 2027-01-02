@@ -21,6 +21,17 @@
     flex-shrink: 0;
 }
 
+@media (max-width: 991.98px) {
+    .list-with-filters {
+        flex-direction: column;
+    }
+
+    .list-with-filters > .filter-sidebar-col {
+        width: 100%;
+        order: -1;
+    }
+}
+
 .admin-toast {
     width: auto;
 }

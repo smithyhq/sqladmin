@@ -21,9 +21,6 @@
     flex-shrink: 0;
 }
 
-/* Below lg the fixed-width filter sidebar leaves no room for the table: stack it above.
-   The width rule is limited to .list-with-filters so a copied older list.html, which
-   has .filter-sidebar-col but still lays the row out horizontally, keeps the 300px sidebar. */
 @media (max-width: 991.98px) {
     .list-with-filters {
         flex-direction: column;

@@ -130,6 +130,17 @@ def users(session_maker: sessionmaker) -> dict[str, int]:
 
 
 @pytest.fixture
+def many_users(session_maker: sessionmaker, users: dict[str, int]) -> None:
+    """Add enough rows for the list to span several pages."""
+    with session_maker() as session:
+        start = max(users.values()) + 1
+        session.add_all(
+            User(id=pk, name=f"user-{pk}") for pk in range(start, start + 75)
+        )
+        session.commit()
+
+
+@pytest.fixture
 def list_page(page: Page) -> Page:
     page.goto("/admin/user/list")
     return page
